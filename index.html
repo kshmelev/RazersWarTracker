@@ -264,11 +264,35 @@
     .lock-card input { width: 100%; margin: 14px 0; }
     .lock-actions { display: flex; gap: 8px; }
     .lock-error { color: #ef9a9a; min-height: 1.2em; margin-top: 12px; }
+    #targetsView { min-width:0; }
+    #targetsView .target-controls { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin:12px 0; }
+    #targetsView label { font-size:.82rem; color:#ced8e4; }
+    #targetsView input:not([type=checkbox]) { width:145px; }
+    #targetsView input[type=checkbox] { width:auto; accent-color:#42a5f5; }
+    #targetsView td, #targetsView th { padding:8px; }
+    #targetsView .ready { color:#81c784; }
+    #targetsView .estimate { color:#90caf9; font-variant-numeric:tabular-nums; }
+    #targetsView .hint { color:#b0bec5; font-size:.8rem; line-height:1.5; }
+    #targetsView .scroll { overflow-x:auto; }
+    #warFilters { margin:0 0 10px; padding:9px 12px; background:#181b20; border:1px solid #303844; border-radius:6px; font-size:.82rem; }
+    #warFilters summary { cursor:pointer; font-weight:650; }
+    #filterCount { color:#90caf9; margin-left:10px; font-weight:500; }
+    #warFilters small, #filterNotice { color:#b0bec5; }
+    #warFilters .filter-line, #filterFields, #filterFields fieldset { display:flex; flex-wrap:wrap; align-items:center; gap:7px; }
+    #warFilters .filter-line { margin:12px 0 6px; }
+    #filterFields { gap:12px 20px; margin:10px 0; }
+    #filterFields fieldset { border:0; padding:0; margin:0; min-width:0; }
+    #filterFields legend { font-weight:600; margin-bottom:5px; color:#bfccdb; }
+    #filterFields label { display:inline-flex; align-items:center; gap:5px; cursor:pointer; background:#22272e; border:1px solid #343d48; border-radius:5px; padding:6px 8px; }
+    #filterFields label:has(:checked) { background:#12385b; border-color:#388bd3; color:white; }
+    #filterFields input[type=checkbox] { margin:0; width:auto; accent-color:#1e88e5; }
+    #filterFields input[type=number] { width:68px; }
+    #filterFields #statBands { flex-basis:100%; }
   </style>
 </head>
 <body>
   <div id="lockScreen">
-    <form class="lock-card" id="lockForm">
+    <form class="lock-card" id="lockForm" onsubmit="return false">
       <img class="lock-banner" src="razers.png" alt="Razers" />
       <h1>Welcome Razers, please input a public key.</h1>
       <input id="lockKey" type="password" autocomplete="off" placeholder="Public Torn API key" />
@@ -276,7 +300,7 @@
         <button type="submit" class="load-btn">Unlock</button>
         <button type="button" class="toggle-btn" id="lockShow">Show</button>
       </div>
-      <p class="lock-error" id="lockError"></p>
+      <p class="lock-error" id="lockError">If this message stays visible, download index.html and open it in Chrome or Edge.</p>
     </form>
   </div>
   <div id="app" style="display:none">
@@ -390,6 +414,46 @@
       <div class="war-bar-enemy" id="warBarEnemy" style="width: 50%;"></div>
     </div>
   </div>
+  <details id="warFilters">
+    <summary>Ranked War Filter <span id="filterCount" aria-live="polite"></span></summary>
+    <div class="filter-line">
+      <select id="filterPresets" aria-label="Saved presets"></select>
+      <button id="deletePreset" disabled>Delete</button>
+      <input id="presetName" maxlength="48" placeholder="Preset name" aria-label="Preset name">
+      <button id="addPreset" class="load-btn">+ Add preset</button>
+      <button id="clearFilters">Reset filters</button>
+      <span id="filterNotice" role="status"></span>
+    </div>
+    <form id="filterFields" autocomplete="off">
+      <fieldset><legend>Activity</legend>
+        <label><input type="checkbox" name="activity" value="Online">Online</label>
+        <label><input type="checkbox" name="activity" value="Idle">Idle</label>
+        <label><input type="checkbox" name="activity" value="Offline">Offline</label>
+      </fieldset>
+      <fieldset><legend>Status</legend>
+        <label><input type="checkbox" name="status" value="Okay">Okay</label>
+        <label><input type="checkbox" name="status" value="Hospital">Hospital</label>
+        <label><input type="checkbox" name="status" value="Abroad">Abroad</label>
+        <label><input type="checkbox" name="status" value="Traveling">Traveling</label>
+      </fieldset>
+      <fieldset><legend>Level filter</legend>
+        <input type="number" name="low" min="1" max="100" value="1" aria-label="Minimum level"> –
+        <input type="number" name="high" min="1" max="100" value="100" aria-label="Maximum level">
+      </fieldset>
+      <fieldset><legend>Name</legend><input name="query" type="search" placeholder="Find player" aria-label="Player name"></fieldset>
+      <fieldset><legend>Side</legend>
+        <select name="side" aria-label="Side">
+          <option value="both">Both</option>
+          <option value="ally">Attackers · Allies</option>
+          <option value="enemy">Defenders · Opponents</option>
+        </select>
+      </fieldset>
+      <fieldset id="statBands"><legend>Stats estimates · BSP</legend>
+        <button type="button" id="clearBands">None</button>
+      </fieldset>
+    </form>
+    <small>Leave a group unchecked to include everyone. N/A means no BSP estimate.</small>
+  </details>
   <div class="board" id="swipeBoard">
     <div class="panel" id="allyPanel">
       <div class="panel-header">
@@ -416,7 +480,8 @@
             <tr>
               <th class="sortable-th" data-side="ally" data-col="player" onclick="cycleColumnSort('ally', 'player')">Player<span class="sort-ind" id="allySortInd_player"></span></th>
               <th class="sortable-th" data-side="ally" data-col="level" onclick="cycleColumnSort('ally', 'level')">Lvl<span class="sort-ind" id="allySortInd_level"></span></th>
-              <th class="sortable-th sort-active" data-side="ally" data-col="status" onclick="cycleColumnSort('ally', 'status')">Status<span class="sort-ind" id="allySortInd_status">▾</span></th>
+              <th class="sortable-th" data-side="ally" data-col="bsp" onclick="cycleColumnSort('ally', 'bsp')" title="Estimated battle stats">BSP<span class="sort-ind" id="allySortInd_bsp"></span></th>
+              <th class="sortable-th sort-active" data-side="ally" data-col="status" onclick="cycleColumnSort('ally', 'status')">Status<span class="sort-ind" id="allySortInd_status">▴</span></th>
               <th class="sortable-th" data-side="ally" data-col="timer" onclick="cycleColumnSort('ally', 'timer')">Timer<span class="sort-ind" id="allySortInd_timer"></span></th>
               <th class="sortable-th" data-side="ally" data-col="action" onclick="cycleColumnSort('ally', 'action')">Action<span class="sort-ind" id="allySortInd_action"></span></th>
             </tr>
@@ -449,7 +514,8 @@
             <tr>
               <th class="sortable-th" data-side="enemy" data-col="player" onclick="cycleColumnSort('enemy', 'player')">Player<span class="sort-ind" id="enemySortInd_player"></span></th>
               <th class="sortable-th" data-side="enemy" data-col="level" onclick="cycleColumnSort('enemy', 'level')">Lvl<span class="sort-ind" id="enemySortInd_level"></span></th>
-              <th class="sortable-th sort-active" data-side="enemy" data-col="status" onclick="cycleColumnSort('enemy', 'status')">Status<span class="sort-ind" id="enemySortInd_status">▾</span></th>
+              <th class="sortable-th" data-side="enemy" data-col="bsp" onclick="cycleColumnSort('enemy', 'bsp')" title="Estimated battle stats">BSP<span class="sort-ind" id="enemySortInd_bsp"></span></th>
+              <th class="sortable-th sort-active" data-side="enemy" data-col="status" onclick="cycleColumnSort('enemy', 'status')">Status<span class="sort-ind" id="enemySortInd_status">▴</span></th>
               <th class="sortable-th" data-side="enemy" data-col="timer" onclick="cycleColumnSort('enemy', 'timer')">Timer<span class="sort-ind" id="enemySortInd_timer"></span></th>
               <th class="sortable-th" data-side="enemy" data-col="action" onclick="cycleColumnSort('enemy', 'action')">Action<span class="sort-ind" id="enemySortInd_action"></span></th>
             </tr>
@@ -459,6 +525,43 @@
       </div>
     </div>
   </div>
+  <section class="log-view" id="targetsView">
+    <div class="log-header">
+      <h2 id="targetHeading">Targets</h2>
+      <button onclick="switchTab(activeRosterFactionId)">Back to roster</button>
+    </div>
+    <div class="target-controls">
+      <label>My total stats <input id="targetTotal" placeholder="e.g. 2.5B" autocomplete="off"></label>
+      <label><input type="checkbox" id="targetReady"> Available here only</label>
+      <span class="hint" id="targetSource" role="status"></span>
+    </div>
+    <p class="hint">Shows opponents within ±25% of your total using shared BSP estimates. Manual totals are remembered for this player in this browser.</p>
+    <details>
+      <summary style="cursor:pointer">Optional: Fair Fight scores and filters</summary>
+      <p class="hint">To add FF, enter your own FFScouter-registered Torn key with basic and battle stats access. This button sends that key to Torn and FFScouter.</p>
+      <div class="target-controls">
+        <input id="targetKey" type="password" aria-label="Personal FFScouter key" placeholder="FFScouter key" autocomplete="off">
+        <button id="targetPull" class="load-btn">Load FF &amp; stats</button>
+      <label>Minimum FF <select id="targetMin">
+        <option>3.00</option><option>2.75</option><option selected>2.50</option><option>2.00</option><option>1.00</option>
+      </select></label>
+        <label><input type="checkbox" id="targetUnknown" checked> Include unknown FF</label>
+        <span id="targetMessage" class="hint" role="status"></span>
+      </div>
+    </details>
+    <p id="targetSummary" class="hint" aria-live="polite"></p>
+    <div class="scroll">
+      <table><thead><tr>
+        <th class="sortable-th" data-side="targets" data-col="player" onclick="cycleColumnSort('targets', 'player')">Player<span class="sort-ind" id="targetsSortInd_player"></span></th>
+        <th class="sortable-th" data-side="targets" data-col="ff" onclick="cycleColumnSort('targets', 'ff')">Est. FF<span class="sort-ind" id="targetsSortInd_ff"></span></th>
+        <th class="sortable-th" data-side="targets" data-col="bsp" onclick="cycleColumnSort('targets', 'bsp')">Est. stats<span class="sort-ind" id="targetsSortInd_bsp"></span></th>
+        <th class="sortable-th" data-side="targets" data-col="delta" onclick="cycleColumnSort('targets', 'delta')">vs. me<span class="sort-ind" id="targetsSortInd_delta"></span></th>
+        <th class="sortable-th" data-side="targets" data-col="status" onclick="cycleColumnSort('targets', 'status')">Status<span class="sort-ind" id="targetsSortInd_status"></span></th>
+        <th class="sortable-th" data-side="targets" data-col="activity" onclick="cycleColumnSort('targets', 'activity')">Activity<span class="sort-ind" id="targetsSortInd_activity"></span></th>
+        <th class="sortable-th" data-side="targets" data-col="calls" onclick="cycleColumnSort('targets', 'calls')">Called by<span class="sort-ind" id="targetsSortInd_calls"></span></th></tr></thead>
+      <tbody id="targetRows"></tbody></table>
+    </div>
+  </section>
   <div class="log-view" id="bspTabView" style="display:none">
     <div class="log-header">
       <h2 id="bspHeading">Battle Stats Predictor (BSP)</h2>
@@ -473,9 +576,11 @@
         <input type="password" id="bspLimitedKey" autocomplete="off" placeholder="Limited Torn API Key" />
         <button type="button" class="toggle-btn" id="bspKeyShowBtn" onclick="toggleBspKeyVisibility()">Show</button>
         <button type="button" class="load-btn" id="bspPullBtn" onclick="pullAndSaveFfscouterStats()">Pull Roster Stats</button>
+        <button type="button" id="pullOwnBsp" onclick="loadOwnBsp(this)">Pull Own Faction BSP</button>
       </div>
       <span class="bsp-status" id="bspPullStatus">Pulls full roster for active faction</span>
     </div>
+    <p id="ownBspStatus" role="status" style="font-size:.82rem;color:#90caf9">Own faction estimates appear on the main roster for this session only.</p>
     <div class="bsp-alert" id="bspMissingAlert" style="display:none;">
       data not yet retrieved, enter limited API key to pull battle stats
     </div>
@@ -508,6 +613,10 @@
     const OVERRIDE_USER_IDS = { beavertamer: 0, trex: 0 };
     const LOG_TAB_ID = "flag_log";
     const BSP_TAB_ID = "bsp_tab";
+    const TARGETS_TAB_ID = "targets_tab";
+    function tabId(value) {
+      return [LOG_TAB_ID, BSP_TAB_ID, TARGETS_TAB_ID].includes(value) ? value : Number(value);
+    }
     const FLAGS_DB_URL = "https://razerswartracker-default-rtdb.firebaseio.com";
     const REVIVE_STEP_DELAY_MS = 350;
     const MAX_LOG_ENTRIES = 100;
@@ -527,9 +636,7 @@
       { keys: ["uae", "emirates", "emirati"], code: "UAE" },
       { keys: ["south africa", "south african"], code: "SA" }
     ];
-    let selectedFactionId = sessionStorage.getItem("razers_tab") === LOG_TAB_ID
-      ? LOG_TAB_ID
-      : (sessionStorage.getItem("razers_tab") === BSP_TAB_ID ? BSP_TAB_ID : (Number(sessionStorage.getItem("razers_tab")) || 40449));
+    let selectedFactionId = tabId(sessionStorage.getItem("razers_tab")) || 40449;
     let activeRosterFactionId = OUR_FACTIONS.some(f => f.id === Number(selectedFactionId))
       ? Number(selectedFactionId)
       : (Number(sessionStorage.getItem("razers_active_roster")) || 40449);
@@ -833,7 +940,8 @@
       if (bspBtnTab) {
         const bspAllowed = canViewBspTab();
         bspBtnTab.style.display = bspAllowed ? "" : "none";
-        if (!bspAllowed && selectedFactionId === BSP_TAB_ID) {
+        targetsBtn.style.display = bspAllowed ? "" : "none";
+        if (!bspAllowed && [BSP_TAB_ID, TARGETS_TAB_ID].includes(selectedFactionId)) {
           selectedFactionId = activeRosterFactionId;
           sessionStorage.setItem("razers_tab", String(selectedFactionId));
           updateActiveTab();
@@ -1090,7 +1198,7 @@
       if (!card) return;
       const allowed = canViewNegotiationCard();
       const oppId = getTargetOpponentId();
-      const show = Boolean(allowed && oppId && selectedFactionId !== LOG_TAB_ID && selectedFactionId !== BSP_TAB_ID);
+      const show = Boolean(allowed && oppId && typeof selectedFactionId === "number");
       card.classList.toggle("visible", show);
       applyNegoCollapseState();
       if (show && oppId !== lastNegoEnemyId && !negoBusy) {
@@ -1252,7 +1360,7 @@
         });
       } catch (e) {}
     }
-    async function loadCachedFfscouterRecord(oppId, expectedWarKey) {
+    async function loadCachedFfscouterRecord(oppId, expectedWarKey, rosterOnly = false) {
       const base = getDbBaseUrl();
       if (!base || !oppId) return null;
       try {
@@ -1263,6 +1371,8 @@
         if (expectedWarKey && data.warKey && String(data.warKey) !== String(expectedWarKey)) {
           return null;
         }
+        rosterRecords.set(Number(oppId), data);
+        if (rosterOnly) return data;
         latestBspRecord = data;
         renderBspTable();
         return data;
@@ -1284,6 +1394,7 @@
         over100M: Number(payload.over100M || 0),
         at: nowTctEpochSec()
       };
+      rosterRecords.set(Number(oppId), recordObj);
       latestBspRecord = recordObj;
       renderBspTable();
       try {
@@ -1296,6 +1407,7 @@
       } catch (e) {}
     }
     async function deleteFfscouterRecord(oppId) {
+      rosterRecords.delete(Number(oppId));
       const base = getDbBaseUrl();
       if (!base || !oppId) return;
       if (latestBspRecord && Number(latestBspRecord.oppId) === Number(oppId)) {
@@ -1340,6 +1452,7 @@
         '<div class="nego-tier-line"><span class="nego-tier-lbl">100M-1B</span><span class="nego-tier-val">' + Number(record.over100M || 0) + '</span></div>';
     }
     function renderBspTable() {
+      if (selectedFactionId === TARGETS_TAB_ID) renderTargets();
       const bodyEl = document.getElementById("bspFullBody");
       const headEl = document.getElementById("bspHeading");
       const alertEl = document.getElementById("bspMissingAlert");
@@ -1403,6 +1516,179 @@
       switchTab(BSP_TAB_ID);
       if (alsoNewTab) openBspWindow();
     }
+    const rosterRecords = new Map();
+    let personalTargets = null;
+    const targetInput = id => document.getElementById("target" + id);
+    // One lookup per signed-in player per page load, never on the roster polling interval.
+    let targetOwner = null;
+    function totalStorageKey() {
+      return "razers_manual_total_" + currentUserId;
+    }
+    async function readBattleTotal(key) {
+      const me = await fetchTornApi("/user/?selections=basic,battlestats&comment=RazersWarTracker&key=" + encodeURIComponent(key));
+      if (Number(me.player_id) !== Number(currentUserId)) throw new Error("Different player");
+      const total = parseStatNumber(me.total) || ["strength","defense","speed","dexterity"].reduce((sum,k) => sum + Number(me[k]), 0);
+      if (!Number.isFinite(total) || total <= 0) throw new Error("No stats");
+      return total;
+    }
+    async function initializeTargetTotal() {
+      if (!currentUserId || targetOwner?.id === currentUserId) return;
+      const owner = targetOwner = {id:currentUserId, edited:false};
+      const field = targetInput("Total"), source = targetInput("Source");
+      field.value = localStorage.getItem(totalStorageKey()) || "";
+      targetInput("Unknown").checked = true;
+      const fallback = field.value ? "Using your saved total." : "Enter your total once, e.g. 2.5B.";
+      const key = keyInput.value.trim();
+      source.textContent = key ? "Checking Torn stats…" : fallback;
+      if (!key) return;
+      const total = await readBattleTotal(key).catch(() => null);
+      if (targetOwner !== owner || owner.edited || owner.id !== currentUserId || key !== keyInput.value.trim()) return;
+      if (total) {
+        field.value = String(total);
+        source.textContent = "Loaded from Torn.";
+        if (selectedFactionId === TARGETS_TAB_ID) renderTargets();
+      } else {
+        source.textContent = "Couldn’t read battle stats. " + fallback;
+      }
+    }
+    targetInput("Total").addEventListener("input", () => {
+      if (!currentUserId || targetOwner?.id !== currentUserId) return;
+      targetOwner.edited = true;
+      const value = targetInput("Total").value.trim();
+      const total = parseStatNumber(value);
+      if (total > 0 && Number.isFinite(total)) {
+        localStorage.setItem(totalStorageKey(), value);
+        targetInput("Source").textContent = "Saved in this browser.";
+      } else {
+        if (!value) localStorage.removeItem(totalStorageKey());
+        targetInput("Source").textContent = value ? "Enter a valid total." : "Saved total cleared.";
+      }
+    });
+    function targetContext() {
+      const w = activeWarInfo;
+      if (!w || !currentUserId || Number(cachedData.ally?.ID) !== Number(activeRosterFactionId)
+          || Number(cachedData.enemy?.ID) !== Number(w.oppId) || (w.end && w.end <= nowTctEpochSec())) return "";
+      return [currentUserId, activeRosterFactionId, w.type, w.oppId, w.start, w.end].join(":");
+    }
+    function rosterStats(faction) {
+      const id = Number(faction.ID);
+      const record = rosterRecords.get(id);
+      const war = activeWarInfo;
+      const warKey = war && [war.type, war.oppId, war.start || 0].join("_");
+      const stats = new Map();
+      if (record && (record.warKey === "faction_" + id || record.warKey === warKey)) {
+        for (const row of record.allStats) stats.set(String(row.id), parseStatNumber(row.estStats));
+      }
+      if (faction === cachedData.ally) {
+        for (const row of ownBsp.get(id) || []) stats.set(String(row.id), row.estStats);
+      }
+      if (faction === cachedData.enemy && personalTargets?.context === targetContext()) {
+        for (const row of personalTargets.stats) stats.set(String(row.id), row.estStats);
+      }
+      return stats;
+    }
+    function compareTargets(a, b) {
+      const sort = sortState.targets;
+      if (sort) {
+        const col = sort.col;
+        if (col === "ff" && Boolean(a.ff) !== Boolean(b.ff)) return a.ff ? -1 : 1;
+        const av = a[col], bv = b[col];
+        const cmp = typeof av === "string" ? av.localeCompare(bv) : (av || 0) - (bv || 0);
+        if (cmp) return sort.dir === "asc" ? cmp : -cmp;
+      }
+      return b.ready - a.ready || (b.ff || 0) - (a.ff || 0) || Math.abs(a.delta) - Math.abs(b.delta);
+    }
+    function renderTargets() {
+      initializeTargetTotal();
+      if (sortState.targets) updateSortHeaders("targets");
+      const context = targetContext();
+      if (personalTargets && personalTargets.context !== context) {
+        personalTargets = null;
+        targetInput("Message").textContent = "";
+      }
+      const enemy = cachedData.enemy;
+      const total = parseStatNumber(targetInput("Total").value);
+      const summary = targetInput("Summary");
+      const body = targetInput("Rows");
+      body.innerHTML = "";
+      targetInput("Heading").textContent = context ? "Targets · " + enemy.name : "Targets";
+      if (!context || !total || !Number.isFinite(total)) {
+        summary.textContent = context ? "Enter your total battle stats to see matching opponents." : "Waiting for a current or upcoming war roster.";
+        return;
+      }
+      const stats = rosterStats(enemy);
+      if (!stats.size) {
+        summary.textContent = "No shared BSP estimates for this opponent yet. Check the BSP tab.";
+        return;
+      }
+      const ffMap = personalTargets?.context === context && personalTargets.total === total ? personalTargets.ff : null;
+      const min = Number(targetInput("Min").value);
+      const low = total * 0.75, high = total * 1.25;
+      const rows = [];
+      let unknown = 0, missing = 0;
+      for (const m of enemy.members) {
+        if (playerQuery && !m.name.toLowerCase().includes(playerQuery)) continue;
+        const ready = ["Okay", "Abroad"].includes(m.rawState) && myCityCode !== "TRAVEL" && m.city === myCityCode;
+        if (!ready && targetInput("Ready").checked) continue;
+        const estimate = stats.get(String(m.id));
+        if (!estimate) { missing++; continue; }
+        if (estimate < low || estimate > high) continue;
+        const ff = ffMap?.get(String(m.id));
+        if (!ff) {
+          unknown++;
+          if (ffMap?.size && !targetInput("Unknown").checked) continue;
+        } else if (ff < min) continue;
+        rows.push({ m, ready, player:m.name, status:m.label, activity:m.onlineState,
+          calls:getCalls(m.id).map(c => c.by).join(", "), bsp:estimate, ff, delta: (estimate / total - 1) * 100 });
+      }
+      rows.sort(compareTargets);
+      summary.textContent = rows.length + " shown · " + low.toLocaleString() + " – " + high.toLocaleString()
+        + (ffMap?.size ? " · " + unknown + " in range with unknown FF" : "") + " · " + missing + " without BSP"
+        + (ffMap?.size && unknown && !targetInput("Unknown").checked ? " · Select Include unknown FF to see unscored matches." : "");
+      body.innerHTML = rows.map(({m, ready, bsp:estimate, ff, delta, calls}) => {
+        return '<tr><td><a target="_blank" rel="noopener" href="https://www.torn.com/profiles.php?XID='
+          + Number(m.id) + '">' + escHtml(m.name) + '</a></td><td class="estimate">' + (ff ? ff.toFixed(2) : "—")
+          + '</td><td>' + formatStatEstimateShort(estimate) + '</td><td>' + (delta > 0 ? "+" : "") + delta.toFixed(1)
+          + '%</td><td class="' + (ready ? "ready" : "") + '">' + escHtml(m.label) + '</td><td>'
+          + escHtml(m.onlineState) + '</td><td>' + escHtml(calls || "—") + '</td></tr>';
+      }).join("");
+    }
+    for (const id of ["Total", "Min", "Ready", "Unknown"]) targetInput(id).addEventListener("input", renderTargets);
+    targetInput("Pull").onclick = async function () {
+      const context = targetContext();
+      const message = targetInput("Message");
+      const key = targetInput("Key").value.trim();
+      if (!context || !key) {
+        message.textContent = context ? "Enter your personal key first." : "No war roster loaded.";
+        return;
+      }
+      targetInput("Key").value = "";
+      this.disabled = true;
+      message.textContent = "Checking your stats…";
+      let error = "Could not load Torn stats. Check basic and battle stats access.";
+      try {
+        const total = await readBattleTotal(key);
+        if (context !== targetContext()) return;
+        targetOwner.edited = true;
+        targetInput("Total").value = String(total);
+        targetInput("Source").textContent = "Loaded from Torn.";
+        const roster = cachedData.enemy.members;
+        error = "Stats loaded. FF unavailable; check FFScouter registration or include unknown FF.";
+        message.textContent = "Loading FF…";
+        const raw = await requestFfscouterData(key, roster.map(m => m.id));
+        if (context !== targetContext()) return;
+        const ff = new Map();
+        const payload = parseFfscouterPayload(raw, roster, ff);
+        personalTargets = {context, total, ff, stats: payload.allStats};
+        message.textContent = ff.size ? "Personal FF loaded for " + ff.size + " opponents." : error;
+      } catch {
+        message.textContent = error;
+      } finally {
+        this.disabled = false;
+        if (context !== targetContext()) message.textContent = "";
+        renderTables();
+      }
+    };
     function extractNumericEstimate(item) {
       if (!item || typeof item !== "object") return 0;
       const candidates = [
@@ -1420,7 +1706,7 @@
       }
       return 0;
     }
-    function parseFfscouterPayload(rawData, roster) {
+    function parseFfscouterPayload(rawData, roster, personalFF = null) {
       const rosterList = Array.isArray(roster) ? roster : [];
       const byId = new Map(rosterList.map(m => [String(m.id), m]));
       const seenIds = new Set();
@@ -1437,6 +1723,9 @@
         if (seenIds.has(uid)) return;
         seenIds.add(uid);
 
+        // FF is relative to the requesting player. Never add it to the shared record.
+        const ff = Number(item.fair_fight);
+        if (personalFF && Number.isFinite(ff) && ff >= 1) personalFF.set(uid, Math.min(3, ff));
         const mem = byId.get(uid);
         const estNum = extractNumericEstimate(item);
         if (estNum <= 0) return;
@@ -1494,6 +1783,43 @@
         throw new Error(typeof json.error === "string" ? json.error : (json.error.error || json.error.message || "FFScouter API error"));
       }
       return json;
+    }
+    // Keep own-faction results separate from the shared opponent and negotiation records.
+    const ownBsp = new Map();
+    async function loadOwnBsp(button) {
+      const status = document.getElementById("ownBspStatus");
+      const key = document.getElementById("bspLimitedKey").value.trim();
+      const id = Number(bspFactionId);
+      const owner = currentUserId;
+      if (!key) {
+        status.textContent = "Enter your FFScouter-registered limited key above to load your faction.";
+        return;
+      }
+      const name = OUR_FACTIONS.find(f => f.id === id)?.name || "Faction " + id;
+      button.disabled = true;
+      status.textContent = "Loading " + name + " members…";
+      try {
+        const faction = Number(cachedData.ally?.ID) === id ? cachedData.ally
+          : await loadFactionCombined(id, keyInput.value.trim());
+        if (owner !== currentUserId || !boardStarted) return;
+        const members = faction.members;
+        if (!members?.length || Number(faction.ID) !== id) throw new Error();
+        const raw = await requestFfscouterData(key, members.map(m => m.id));
+        if (owner !== currentUserId || !boardStarted) return;
+        const rows = parseFfscouterPayload(raw, members).allStats;
+        if (!rows.length) {
+          status.textContent = "No estimates returned for " + name + ".";
+          return;
+        }
+        ownBsp.set(id, rows);
+        renderTables();
+        status.textContent = name + ": loaded " + rows.length + " of " + members.length
+          + " estimates. Open the " + name + " roster to see them. Saved for this session only.";
+      } catch {
+        status.textContent = "Could not load " + name + ". Check the roster and FFScouter key.";
+      } finally {
+        button.disabled = false;
+      }
     }
     async function pullAndSaveFfscouterStats() {
       if (ffsBusy) return;
@@ -2813,6 +3139,7 @@
       fetchAllData();
     }
     keyInput.addEventListener("input", () => {
+      targetOwner = null;
       const val = keyInput.value.trim();
       saveApiKey(val);
       if (val.length === 16) { homeDetected = false; fetchAllData(); }
@@ -2830,6 +3157,11 @@
     bspTabBtn.title = "Battle Stats Predictor (Faction members, BeaverTamer & Trex)";
     bspTabBtn.style.display = "none";
     tabContainer.appendChild(bspTabBtn);
+    const targetsBtn = document.createElement("button");
+    targetsBtn.textContent = "Targets";
+    targetsBtn.dataset.id = TARGETS_TAB_ID;
+    targetsBtn.style.display = "none";
+    tabContainer.appendChild(targetsBtn);
 
     const logTabBtn = document.createElement("button");
     logTabBtn.textContent = "Log";
@@ -2845,14 +3177,123 @@
     findInput.spellcheck = false;
     tabContainer.appendChild(findInput);
     findInput.addEventListener("input", () => {
-      playerQuery = findInput.value.trim().toLowerCase();
-      renderTables();
+      filterForm.elements.query.value = findInput.value;
+      applyFilterInputs();
     });
 
+    const filterBox = document.getElementById("warFilters");
+    const filterForm = document.getElementById("filterFields");
+    const presetList = document.getElementById("filterPresets");
+    const presetNameField = document.getElementById("presetName");
+    const filterNotice = document.getElementById("filterNotice");
+    const removePreset = document.getElementById("deletePreset");
+    const bands = [
+      ["Under 2k", n => n && n < 2000],
+      ["2k – 25k", n => n >= 2000 && n <= 25000],
+      ["20k – 250k", n => n >= 20000 && n <= 250000],
+      ["200k – 2.5m", n => n >= 200000 && n <= 2500000],
+      ["2m – 25m", n => n >= 2000000 && n <= 25000000],
+      ["20m – 250m", n => n >= 20000000 && n <= 250000000],
+      ["Over 200m", n => n > 200000000],
+      ["N/A", n => !n]
+    ];
+    bands.forEach(([title]) => {
+      const label = document.createElement("label");
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.name = "band";
+      input.value = title;
+      label.append(input, title);
+      document.getElementById("statBands").append(label);
+    });
+    function getRosterFilters() {
+      const data = new FormData(filterForm);
+      const chosen = data.getAll("band");
+      return {
+        activity:data.getAll("activity"), status:data.getAll("status"),
+        low:Number(data.get("low")) || 1, high:Number(data.get("high")) || 100,
+        side:data.get("side"), ranges:bands.filter(([title]) => chosen.includes(title))
+      };
+    }
+    function matchesRoster(m, estimate, filters) {
+      if (m.level < filters.low || m.level > filters.high) return false;
+      if (filters.activity.length && !filters.activity.includes(m.onlineState)) return false;
+      if (filters.status.length && !filters.status.includes(m.rawState)) return false;
+      if (filters.ranges.length && !filters.ranges.some(([,test]) => test(estimate))) return false;
+      return !playerQuery || m.name.toLowerCase().includes(playerQuery);
+    }
+    function applyFilterInputs(changed = true) {
+      findInput.value = filterForm.elements.query.value;
+      playerQuery = findInput.value.trim().toLowerCase();
+      if (changed) {
+        presetList.value = "";
+        removePreset.disabled = true;
+        filterNotice.textContent = "";
+      }
+      renderTables();
+    }
+    filterForm.onsubmit = e => e.preventDefault();
+    filterForm.oninput = () => applyFilterInputs();
+    document.getElementById("clearBands").onclick = () => {
+      filterForm.querySelectorAll('[name=band]').forEach(el => el.checked = false);
+      applyFilterInputs();
+    };
+    document.getElementById("clearFilters").onclick = () => {
+      filterForm.reset();
+      for (const side of ["ally","enemy"]) {
+        myFlagsOnlyState[side] = false;
+        localStorage.setItem("razers_" + side + "_my_flags_only", "false");
+      }
+      applyFilterInputs();
+    };
+    const presetKey = "razers_roster_presets_v1";
+    let presets = new Map();
+    try { presets = new Map(JSON.parse(localStorage.getItem(presetKey) || "[]")); } catch {}
+    function showPresets(selected = "") {
+      presetList.replaceChildren(new Option("Saved presets", ""));
+      for (const name of presets.keys()) presetList.add(new Option(name, name));
+      presetList.value = selected;
+      removePreset.disabled = !selected;
+    }
+    showPresets();
+    presetList.onchange = () => {
+      const saved = presets.get(presetList.value);
+      removePreset.disabled = !saved;
+      filterNotice.textContent = "";
+      if (!saved) return;
+      filterForm.reset();
+      const params = new URLSearchParams(saved);
+      for (const field of filterForm.elements) {
+        if (!field.name) continue;
+        if (field.type === "checkbox") field.checked = params.getAll(field.name).includes(field.value);
+        else if (params.has(field.name)) field.value = params.get(field.name);
+      }
+      applyFilterInputs(false);
+    };
+    document.getElementById("addPreset").onclick = () => {
+      const name = presetNameField.value.trim();
+      if (!name || presets.has(name)) {
+        filterNotice.textContent = name ? "That name is already saved." : "Enter a preset name.";
+        presetNameField.focus();
+        return;
+      }
+      if (!filterForm.reportValidity()) return;
+      presets.set(name, new URLSearchParams(new FormData(filterForm)).toString());
+      localStorage.setItem(presetKey, JSON.stringify([...presets]));
+      showPresets(name);
+      presetNameField.value = "";
+      filterNotice.textContent = "Saved in this browser.";
+    };
+    removePreset.onclick = () => {
+      presets.delete(presetList.value);
+      localStorage.setItem(presetKey, JSON.stringify([...presets]));
+      showPresets();
+      filterNotice.textContent = "Preset deleted.";
+    };
     tabContainer.addEventListener("click", e => {
       if (e.target.tagName === "BUTTON" && e.target.dataset.id) {
         const rawId = e.target.dataset.id;
-        const parsedId = (rawId === LOG_TAB_ID || rawId === BSP_TAB_ID) ? rawId : Number(rawId);
+        const parsedId = tabId(rawId);
         switchTab(parsedId);
       }
     });
@@ -2860,11 +3301,11 @@
       if (id === LOG_TAB_ID && !canViewFlagLog()) {
         id = activeRosterFactionId;
       }
-      if (id === BSP_TAB_ID && !canViewBspTab()) {
+      if ([BSP_TAB_ID, TARGETS_TAB_ID].includes(id) && !canViewBspTab()) {
         id = activeRosterFactionId;
       }
       const wasBsp = selectedFactionId === BSP_TAB_ID;
-      selectedFactionId = (id === LOG_TAB_ID || id === BSP_TAB_ID) ? id : Number(id);
+      selectedFactionId = tabId(id);
       if (typeof selectedFactionId === "number" && OUR_FACTIONS.some(f => f.id === selectedFactionId)) {
         activeRosterFactionId = selectedFactionId;
         sessionStorage.setItem("razers_active_roster", String(activeRosterFactionId));
@@ -2892,19 +3333,24 @@
     function updateActiveTab() {
       const isLog = selectedFactionId === LOG_TAB_ID;
       const isBsp = selectedFactionId === BSP_TAB_ID;
-      swipeBoard.style.display = (isLog || isBsp) ? "none" : "";
+      const isTargets = selectedFactionId === TARGETS_TAB_ID;
+      document.getElementById("targetsView").style.display = isTargets ? "block" : "none";
+      filterBox.hidden = isLog || isBsp || isTargets;
+      swipeBoard.style.display = (isLog || isBsp || isTargets) ? "none" : "";
       document.getElementById("flagLogView").style.display = isLog ? "block" : "none";
       document.getElementById("bspTabView").style.display = isBsp ? "block" : "none";
       tabContainer.querySelectorAll("button[data-id]").forEach(b => {
         const raw = b.dataset.id;
-        const bId = (raw === LOG_TAB_ID || raw === BSP_TAB_ID) ? raw : Number(raw);
+        const bId = tabId(raw);
         b.classList.toggle("active", bId === selectedFactionId);
       });
       const current = OUR_FACTIONS.find(f => f.id === activeRosterFactionId);
       if (current) {
         setFactionTitle(allyTitleLinkEl, current.name, current.id, "");
       }
-      if (isBsp) renderBspFactionSubTabs();
+      if (isTargets) renderTargets();
+      else if (isBsp) renderBspFactionSubTabs();
+      else if (!isLog) renderTables();
       updateMasterClearVisibility();
     }
     let touchStartX = 0, touchStartY = 0;
@@ -2926,18 +3372,16 @@
     }, { passive: true });
     async function fetchTornApi(endpointPath) {
       const directUrl = "https://api.torn.com" + endpointPath;
-      const proxies = [directUrl, "https://api.allorigins.win/raw?url=" + encodeURIComponent(directUrl), "https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(directUrl)];
-      let lastErr = null;
-      for (const url of proxies) {
-        try {
-          const res = await fetch(url);
-          if (!res.ok) throw new Error("HTTP " + res.status);
-          const data = await res.json();
-          if (data.error) throw new Error(data.error.error);
-          return data;
-        } catch (err) { lastErr = err; }
+      let res;
+      try {
+        res = await fetch(directUrl, {cache:"no-store"});
+      } catch {
+        throw new Error("Cannot reach Torn. If using a preview, download index.html and open it in Chrome or Edge.");
       }
-      throw lastErr || new Error("Network error");
+      const data = await res.json().catch(() => null);
+      if (data?.error) throw new Error(data.error.error || "Torn API error");
+      if (!res.ok || !data) throw new Error("Invalid Torn response (HTTP " + res.status + ")");
+      return data;
     }
     function detectCityCode(text) {
       if (!text) return "TC";
@@ -3120,7 +3564,8 @@
             const warKeyNow = String(warInfo.type || "war") + "_" + Number(warInfo.oppId) + "_" + Number(warInfo.start || 0);
             await Promise.all([
               loadCachedWarHistoryRecord(warInfo.oppId, warKeyNow),
-              loadCachedFfscouterRecord(warInfo.oppId, warKeyNow)
+              loadCachedFfscouterRecord(warInfo.oppId, warKeyNow),
+              loadCachedFfscouterRecord(activeFactionId, "faction_" + activeFactionId, true)
             ]);
           }
         } else {
@@ -3200,7 +3645,9 @@
     }
     function getTimerSortMetric(m, now) {
       if (m.rawState === "Traveling" && flightStarts[m.id]) {
-        return Math.max(0, now - Number(flightStarts[m.id].start || now));
+        const flight = flightStarts[m.id];
+        if (flight.exact && flight.landAt > now) return flight.landAt - now;
+        return Math.max(0, now - Number(flight.start || now));
       }
       if (m.until && m.until > 0) {
         return Math.max(0, Number(m.until) - now);
@@ -3209,37 +3656,33 @@
     }
     function updateSortHeaders(side) {
       const st = sortState[side] || { col: "status", dir: "asc" };
-      const cols = ["player", "level", "status", "timer", "action"];
+      const cols = side === "targets" ? ["player","ff","bsp","delta","status","activity","calls"] : ["player", "level", "bsp", "status", "timer", "action"];
       cols.forEach(col => {
         const th = document.querySelector('th.sortable-th[data-side="' + side + '"][data-col="' + col + '"]');
         const ind = document.getElementById(side + "SortInd_" + col);
         const isActive = st.col === col;
         if (th) th.classList.toggle("sort-active", isActive);
-        if (ind) ind.textContent = isActive ? (st.dir === "asc" ? "▾" : "▴") : "";
+        if (ind) ind.textContent = isActive ? (st.dir === "asc" ? "▴" : "▾") : "";
       });
     }
     function cycleColumnSort(side, col) {
-      const cur = sortState[side] || { col: "status", dir: "asc" };
-      if (col === "status") {
-        if (cur.col === "status") {
-          sortState[side] = { col: "status", dir: cur.dir === "asc" ? "desc" : "asc" };
-        } else {
-          sortState[side] = { col: "status", dir: "asc" };
-        }
-      } else if (cur.col === col) {
-        sortState[side] = { col, dir: cur.dir === "asc" ? "desc" : "asc" };
-      } else {
-        sortState[side] = { col, dir: "asc" };
-      }
-      renderTables();
+      const cur = sortState[side];
+      const descending = cur?.col === col ? cur.dir === "asc" : ["ff", "bsp"].includes(col);
+      sortState[side] = {col, dir: descending ? "desc" : "asc"};
+      if (side === "targets") renderTargets();
+      else renderTables();
     }
-    function renderRoster(factionData, tbodyEl, isAlly) {
+    function renderRoster(factionData, tbodyEl, isAlly, filters) {
       const side = isAlly ? "ally" : "enemy";
+      const excluded = filters.side !== "both" && filters.side !== side;
+      document.getElementById(side + "Panel").hidden = excluded;
+      if (excluded) { tbodyEl.replaceChildren(); return 0; }
+      const stats = factionData ? rosterStats(factionData) : new Map();
       applyMyFlagsFilterState(side);
       updateSortHeaders(side);
       if (!factionData || !factionData.members) {
-        tbodyEl.innerHTML = '<tr><td colspan="5" style="color:#777;">No active opponent or data found.</td></tr>';
-        return;
+        tbodyEl.innerHTML = '<tr><td colspan="6" style="color:#777;">No active opponent or data found.</td></tr>';
+        return 0;
       }
       pruneInvalidFlags();
       const now = nowTctEpochSec();
@@ -3259,7 +3702,7 @@
           return hasMyFlag || hasAlarm;
         });
       }
-      if (playerQuery) list = list.filter(m => (m.name || "").toLowerCase().indexOf(playerQuery) !== -1);
+      list = list.filter(m => matchesRoster(m, stats.get(String(m.id)), filters));
       const activeSort = sortState[side] || { col: "status", dir: "asc" };
       const mult = activeSort.dir === "desc" ? -1 : 1;
       list.sort((a, b) => {
@@ -3268,12 +3711,16 @@
           cmp = String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" });
         } else if (activeSort.col === "level") {
           cmp = (Number(a.level) || 0) - (Number(b.level) || 0);
+        } else if (activeSort.col === "bsp") {
+          const av = stats.get(String(a.id)), bv = stats.get(String(b.id));
+          if (!av !== !bv) return av ? -1 : 1;
+          cmp = (av || 0) - (bv || 0);
         } else if (activeSort.col === "timer") {
           const ta = getTimerSortMetric(a, now);
           const tb = getTimerSortMetric(b, now);
           if (ta === tb) cmp = 0;
-          else if (!Number.isFinite(ta)) cmp = 1;
-          else if (!Number.isFinite(tb)) cmp = -1;
+          else if (!Number.isFinite(ta)) return 1;
+          else if (!Number.isFinite(tb)) return -1;
           else cmp = ta - tb;
         } else if (activeSort.col === "action") {
           const ra = isAttackReady(a.rawState, a.until > 0 ? a.until - now : 0, a.city) ? 0 : (a.rawState === "Fallen" ? 2 : 1);
@@ -3289,8 +3736,8 @@
         const emptyMsg = myFlagsOnlyState[side]
           ? "No players flagged by you or with an alarm set on this faction."
           : "No matching players.";
-        tbodyEl.innerHTML = '<tr><td colspan="5" style="color:#777;">' + escHtml(emptyMsg) + '</td></tr>';
-        return;
+        tbodyEl.innerHTML = '<tr><td colspan="6" style="color:#777;">' + escHtml(emptyMsg) + '</td></tr>';
+        return 0;
       }
       tbodyEl.innerHTML = list.map(m => {
         const diff = m.until > 0 ? m.until - now : 0;
@@ -3358,12 +3805,20 @@
           flagElapsedHtml = '<span class="flag-elapsed" data-at="' + latest.at + '">' + eText + '</span>';
         }
 
-        return '<tr class="' + rowFlagClass + '"><td><div class="player-stack"><div class="player-cell"><button class="' + (activeAlarms[m.id] ? "alarm-btn alarm-active" : "alarm-btn") + '" onclick="toggleAlarm(\'' + m.id + '\', this)">' + (activeAlarms[m.id] ? "🔔" : "🔕") + '</button><span class="dot dot-' + m.onlineState + '"></span><a class="' + nameClass + '" href="https://www.torn.com/profiles.php?XID=' + m.id + '" target="_blank" title="' + nameTitle + '">' + m.name + '</a><span class="last-act">' + m.lastAct + '</span><button class="' + flagBtnClass + '" onclick="cycleTargetFlag(\'' + m.id + '\')" title="' + flagTitle + '">' + flagIcon + '</button>' + singleUnflagBtn + '</div>' + subLineHtml + '</div></td><td>' + m.level + '</td><td class="' + m.rawState + '">' + m.label + '</td><td><span class="timer ' + alertClass + '"' + dataAttrs + '>' + timerText + '</span>' + flagElapsedHtml + '</td>' + actionCell + '</tr>';
+        return '<tr class="' + rowFlagClass + '"><td><div class="player-stack"><div class="player-cell"><button class="' + (activeAlarms[m.id] ? "alarm-btn alarm-active" : "alarm-btn") + '" onclick="toggleAlarm(\'' + m.id + '\', this)">' + (activeAlarms[m.id] ? "🔔" : "🔕") + '</button><span class="dot dot-' + m.onlineState + '"></span><a class="' + nameClass + '" href="https://www.torn.com/profiles.php?XID=' + m.id + '" target="_blank" title="' + nameTitle + '">' + m.name + '</a><span class="last-act">' + m.lastAct + '</span><button class="' + flagBtnClass + '" onclick="cycleTargetFlag(\'' + m.id + '\')" title="' + flagTitle + '">' + flagIcon + '</button>' + singleUnflagBtn + '</div>' + subLineHtml + '</div></td><td>' + m.level + '</td><td class="bsp-stat-val">' + (stats.get(String(m.id)) ? formatStatEstimateShort(stats.get(String(m.id))) : "—") + '</td><td class="' + m.rawState + '">' + m.label + '</td><td><span class="timer ' + alertClass + '"' + dataAttrs + '>' + timerText + '</span>' + flagElapsedHtml + '</td>' + actionCell + '</tr>';
       }).join("");
+      return list.length;
     }
     function renderTables() {
-      renderRoster(cachedData.ally, allyBodyEl, true);
-      renderRoster(cachedData.enemy, enemyBodyEl, false);
+      const filters = getRosterFilters();
+      swipeBoard.style.gridTemplateColumns = filters.side === "both" ? "" : "1fr";
+      const allies = renderRoster(cachedData.ally, allyBodyEl, true, filters);
+      const opponents = renderRoster(cachedData.enemy, enemyBodyEl, false, filters);
+      const total = (cachedData.ally?.members?.length || 0) + (cachedData.enemy?.members?.length || 0);
+      document.getElementById("filterCount").textContent = filters.low > filters.high
+        ? "Minimum level exceeds maximum."
+        : "Showing " + (allies + opponents) + " of " + total + " players";
+      if (selectedFactionId === TARGETS_TAB_ID) renderTargets();
       liveCountdownNodes = Array.from(document.querySelectorAll(".timer[data-until]"));
       liveFlightNodes = Array.from(document.querySelectorAll(".timer[data-flight-start], .timer[data-land-at]"));
       updateMasterButtonStates();
@@ -3462,6 +3917,11 @@
       return { factionId: fId, factionName: faction.name || faction.faction_name || "no faction", playerName: pName || "This key" };
     }
     function lockBoard(message) {
+      ownBsp.clear();
+      targetOwner = null;
+      personalTargets = null;
+      targetInput("Total").value = targetInput("Key").value = "";
+      targetInput("Message").textContent = targetInput("Rows").textContent = targetInput("Summary").textContent = "";
       clearSavedKey();
       keyInput.value = "";
       if (apiIntervalId) { clearInterval(apiIntervalId); apiIntervalId = null; }
@@ -3528,6 +3988,7 @@
     lockForm.addEventListener("submit", function (e) { e.preventDefault(); tryUnlock(lockKeyInput.value); });
     document.getElementById("termsText").addEventListener("input", onTermsInput);
     document.getElementById("termsGoal").addEventListener("input", onGoalInput);
+    lockError.textContent = "";
     const savedKey = loadSavedApiKey();
     if (savedKey) {
       lockKeyInput.value = savedKey;
