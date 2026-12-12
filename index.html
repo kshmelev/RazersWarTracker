@@ -137,7 +137,7 @@
     .panel-header { display: flex; flex-direction: column; align-items: stretch; border-bottom: 1px solid #2e2e2e; padding-bottom: 6px; margin-bottom: 6px; gap: 6px; }
     .panel-header-left { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; width: 100%; overflow: visible; }
     .panel-header h2 { margin: 0; font-size: 1rem; display: flex; align-items: center; min-width: 0; flex: 0 1 auto; overflow: hidden; }
-    .faction-title-link { color: #fff; text-decoration: none; display: inline-flex; align-items: center; min-width: 0; max-width: 88px; }
+    .faction-title-link { color: #fff; text-decoration: none; display: inline-flex; align-items: center; min-width: 0; max-width: 100%; }
     .faction-title-link:hover { opacity: 0.85; }
     .faction-tag { height: 22px; width: auto; max-width: 88px; object-fit: contain; display: block; }
     .faction-short-tag { font-size: 0.82rem; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; }
@@ -467,7 +467,7 @@
               <rect x="22" y="40" width="56" height="20" fill="#e52521" />
             </svg>
           </button>
-          <button class="my-flags-btn" id="allyBspLink" onclick="switchTab(BSP_TAB_ID)" title="Open BSP and choose Pull Own Faction BSP">Load ally BSP</button>
+          <button class="my-flags-btn" id="allyBspLink" onclick="bspSide.value='ally'; switchTab(BSP_TAB_ID)" title="View ally estimates">Ally BSP</button>
           <button class="master-alarm-btn" id="allyMasterBtn" onclick="toggleFactionMasterAlarm('ally')" title="Toggle All Ally Alarms">🔔 All</button>
           <button class="my-flags-btn" id="allyMyFlagsBtn" onclick="toggleMyFlagsFilter('ally')" title="Show targets flagged by you or with an alarm set">👁 My Flags</button>
           <button class="clear-flags-btn" onclick="clearFactionFlags('ally')" title="Clear your flags on this faction only">+⚔ Clear</button>
@@ -572,22 +572,24 @@
       </div>
     </div>
     <div class="bsp-faction-tabs" id="bspFactionTabs"></div>
+    <label>Show <select id="bspSide" onchange="loadBspForSelectedFaction(false)"><option value="ally">Selected faction</option><option value="enemy">War opponent</option></select></label>
+    <details><summary style="cursor:pointer;margin:10px 0">Optional FFScouter refresh</summary>
     <div class="bsp-pull-bar">
       <div class="bsp-pull-controls">
         <input type="password" id="bspLimitedKey" autocomplete="off" placeholder="Limited Torn API Key" />
         <button type="button" class="toggle-btn" id="bspKeyShowBtn" onclick="toggleBspKeyVisibility()">Show</button>
-        <button type="button" class="load-btn" id="bspPullBtn" onclick="pullAndSaveFfscouterStats()">Pull Roster Stats</button>
-        <button type="button" id="pullOwnBsp" onclick="loadOwnBsp(this)">Pull Own Faction BSP</button>
+        <button type="button" class="load-btn" id="bspPullBtn" onclick="refreshSelectedBsp()">Refresh BSP</button>
       </div>
-      <span class="bsp-status" id="bspPullStatus">Pulls full roster for active faction</span>
     </div>
-    <p id="ownBspStatus" role="status" style="font-size:.82rem;color:#90caf9">Own faction estimates appear on the main roster and are cached in this browser for 24 hours.</p>
+    </details>
+    <span class="bsp-status" id="bspPullStatus" role="status"></span>
+    <p class="hint">Shared and browser estimates load automatically. A saved FFScouter key fills gaps when available.</p>
     <div class="bsp-alert" id="bspMissingAlert" style="display:none;">
-      data not yet retrieved, enter limited API key to pull battle stats
+      No estimates available for this roster yet.
     </div>
     <table>
       <thead><tr><th>#</th><th>Player</th><th>Lvl</th><th>Est. Battle Stats</th></tr></thead>
-      <tbody id="bspFullBody"><tr><td colspan="4" style="color:#777;">data not yet retrieved, enter limited API key to pull battle stats</td></tr></tbody>
+      <tbody id="bspFullBody"><tr><td colspan="4" style="color:#777;">No estimates available for this roster yet.</td></tr></tbody>
     </table>
   </div>
   <div class="log-view" id="flagLogView">
@@ -1055,107 +1057,54 @@
       renderBspFactionSubTabs();
       await loadBspForSelectedFaction(silent);
     }
+    const bspSide = document.getElementById("bspSide");
     async function loadBspForSelectedFaction(silent) {
       const seq = ++bspLoadSeq;
-      const targetFacId = Number(bspFactionId || activeRosterFactionId || OUR_FACTIONS[0].id);
-      const facObj = OUR_FACTIONS.find(f => f.id === targetFacId);
-      const facLabel = facObj ? facObj.name : ("Faction " + targetFacId);
-      const statusEl = document.getElementById("bspPullStatus");
-      if (statusEl && !silent) statusEl.textContent = "Checking war & cached stats for " + facLabel + "...";
-
-      let resolved = null;
-      if (cachedData.ally && Number(cachedData.ally.ID) === targetFacId) {
-        if (cachedData.enemy && Array.isArray(cachedData.enemy.members) && cachedData.enemy.members.length) {
-          resolved = {
-            id: Number(cachedData.enemy.ID),
-            name: cachedData.enemy.name || (activeWarInfo && activeWarInfo.enemyName) || "Opponent",
-            members: cachedData.enemy.members,
-            warKey: activeWarInfo
-              ? (String(activeWarInfo.type || "war") + "_" + Number(activeWarInfo.oppId) + "_" + Number(activeWarInfo.start || 0))
-              : ("faction_" + Number(cachedData.enemy.ID)),
-            isOpponent: true,
-            allyName: facLabel
-          };
-        } else if (Array.isArray(cachedData.ally.members) && cachedData.ally.members.length) {
-          resolved = {
-            id: Number(cachedData.ally.ID),
-            name: cachedData.ally.name || facLabel,
-            members: cachedData.ally.members,
-            warKey: "faction_" + Number(cachedData.ally.ID),
-            isOpponent: false,
-            allyName: facLabel
-          };
+      const id = Number(bspFactionId);
+      const viewingAlly = bspSide.value === "ally";
+      const status = document.getElementById("bspPullStatus");
+      const button = document.getElementById("bspPullBtn");
+      if (!silent) {
+        bspResolvedTarget = null;
+        button.disabled = true;
+        status.textContent = "Loading roster…";
+        renderBspTable();
+      }
+      try {
+        const key = keyInput.value.trim();
+        const ally = Number(cachedData.ally?.ID) === id ? cachedData.ally : await loadFactionCombined(id, key);
+        if (seq !== bspLoadSeq || Number(ally.ID) !== id) return;
+        const war = ally === cachedData.ally ? activeWarInfo : extractActiveWar(ally, id);
+        let faction = ally;
+        if (!viewingAlly && war?.oppId) {
+          faction = Number(cachedData.enemy?.ID) === Number(war.oppId) ? cachedData.enemy : await loadFactionCombined(war.oppId,key);
+          if (Number(faction.ID) !== Number(war.oppId)) throw new Error();
         }
+        if (seq !== bspLoadSeq) return;
+        const isOpponent = faction !== ally;
+        const warKey = isOpponent ? [war.type, war.oppId, war.start || 0].join("_") : "faction_" + id;
+        const target = {id:Number(faction.ID),name:faction.name,members:faction.members,warKey,isOpponent,allyName:ally.name};
+        bspResolvedTarget = target;
+        button.disabled = false;
+        button.textContent = isOpponent ? "Refresh opponent BSP" : "Refresh ally BSP";
+        renderBspTable();
+        await loadCachedFfscouterRecord(target.id, warKey, true);
+        if (seq !== bspLoadSeq) return;
+        renderBspTable();
+        if (!silent) status.textContent = !viewingAlly && !isOpponent ? "No opponent. Showing " + ally.name + "." : "";
+      } catch {
+        if (seq === bspLoadSeq) status.textContent = "Could not load the selected roster.";
       }
-
-      const key = keyInput.value.trim();
-      if (!resolved && key) {
-        try {
-          const allyLoaded = await loadFactionCombined(targetFacId, key);
-          if (seq !== bspLoadSeq) return;
-          const warInfo = extractActiveWar(allyLoaded, targetFacId);
-          if (warInfo && warInfo.oppId) {
-            const enemyLoaded = await loadFactionCombined(warInfo.oppId, key);
-            if (seq !== bspLoadSeq) return;
-            resolved = {
-              id: Number(enemyLoaded.ID || warInfo.oppId),
-              name: enemyLoaded.name || warInfo.enemyName || ("Faction " + warInfo.oppId),
-              members: enemyLoaded.members || [],
-              warKey: String(warInfo.type || "war") + "_" + Number(warInfo.oppId) + "_" + Number(warInfo.start || 0),
-              isOpponent: true,
-              allyName: facLabel
-            };
-          } else {
-            resolved = {
-              id: Number(allyLoaded.ID || targetFacId),
-              name: allyLoaded.name || facLabel,
-              members: allyLoaded.members || [],
-              warKey: "faction_" + Number(allyLoaded.ID || targetFacId),
-              isOpponent: false,
-              allyName: facLabel
-            };
-          }
-        } catch (e) {}
+    }
+    function bspRows() {
+      const t = bspResolvedTarget;
+      if (!t) return [];
+      const stats = estimatesFor(t.id, t.warKey);
+      if (t.isOpponent && personalTargets?.context === targetContext() && Number(cachedData.enemy?.ID) === t.id) {
+        for (const row of personalTargets.stats) stats.set(String(row.id), row.estStats);
       }
-
-      if (!resolved) {
-        const hist = warStateHistory[String(targetFacId)];
-        if (hist && hist.oppId) {
-          resolved = {
-            id: Number(hist.oppId),
-            name: "Opponent [" + hist.oppId + "]",
-            members: [],
-            warKey: hist.warKey || ("faction_" + Number(hist.oppId)),
-            isOpponent: true,
-            allyName: facLabel
-          };
-        } else {
-          resolved = {
-            id: targetFacId,
-            name: facLabel,
-            members: [],
-            warKey: "faction_" + targetFacId,
-            isOpponent: false,
-            allyName: facLabel
-          };
-        }
-      }
-
-      if (seq !== bspLoadSeq) return;
-      bspResolvedTarget = resolved;
-      latestBspRecord = null;
-      const cached = await loadCachedFfscouterRecord(resolved.id, resolved.warKey);
-      if (seq !== bspLoadSeq) return;
-      renderBspTable();
-      if (statusEl && !silent) {
-        if (cached) {
-          statusEl.textContent = "Showing cached stats for " + resolved.name + " (" + new Date(cached.at * 1000).toLocaleTimeString() + ")";
-        } else {
-          statusEl.textContent = resolved.isOpponent
-            ? (facLabel + " war opponent: " + resolved.name + " [" + resolved.id + "]")
-            : (facLabel + " has no active war — showing " + resolved.name + " [" + resolved.id + "]");
-        }
-      }
+      return t.members.map(m => ({id:m.id, name:m.name, level:m.level, estStats:stats.get(String(m.id))}))
+        .filter(m => m.estStats).sort((a,b) => b.estStats - a.estStats);
     }
     function getBspTargetFaction() {
       if (selectedFactionId === BSP_TAB_ID && bspResolvedTarget) {
@@ -1314,7 +1263,8 @@
         if (!res.ok) return null;
         const data = await res.json();
         if (!data || typeof data !== "object") return null;
-        if (expectedWarKey && data.warKey && String(data.warKey) !== String(expectedWarKey)) {
+        if (data.oppId && Number(data.oppId) !== Number(oppId)) return null;
+        if (expectedWarKey && data.warKey && data.warKey !== "faction_" + oppId && String(data.warKey) !== String(expectedWarKey)) {
           return null;
         }
         latestHistoryRecord = data;
@@ -1369,7 +1319,8 @@
         if (!res.ok) return null;
         const data = await res.json();
         if (!data || !Array.isArray(data.allStats) || !data.allStats.length) return null;
-        if (expectedWarKey && data.warKey && String(data.warKey) !== String(expectedWarKey)) {
+        if (data.oppId && Number(data.oppId) !== Number(oppId)) return null;
+        if (expectedWarKey && data.warKey && data.warKey !== "faction_" + oppId && String(data.warKey) !== String(expectedWarKey)) {
           return null;
         }
         rosterRecords.set(Number(oppId), data);
@@ -1458,27 +1409,15 @@
       const headEl = document.getElementById("bspHeading");
       const alertEl = document.getElementById("bspMissingAlert");
       if (!bodyEl) return;
-      const targetFac = getBspTargetFaction();
-      const rec = latestBspRecord;
-      if (headEl) {
-        const allyPrefix = (targetFac && targetFac.allyName && targetFac.isOpponent) ? (targetFac.allyName + " vs ") : "";
-        if (rec && rec.oppName) {
-          headEl.textContent = "Battle Stats Predictor (BSP) — " + allyPrefix + rec.oppName + " [" + rec.oppId + "]";
-        } else if (targetFac && targetFac.name) {
-          headEl.textContent = "Battle Stats Predictor (BSP) — " + allyPrefix + targetFac.name + " [" + targetFac.id + "]";
-        } else {
-          headEl.textContent = "Battle Stats Predictor (BSP)";
-        }
-      }
-      const rows = (rec && Array.isArray(rec.allStats) && rec.allStats.length)
-        ? rec.allStats
-        : ((rec && Array.isArray(rec.top3)) ? rec.top3 : []);
+      const t = bspResolvedTarget;
+      const rows = bspRows();
+      headEl.textContent = t ? (t.isOpponent ? "Opponent: " : "Faction: ") + t.name + " · " + rows.length + "/" + t.members.length : "Loading BSP…";
       if (!rows.length) {
         if (alertEl) {
-          alertEl.textContent = "data not yet retrieved, enter limited API key to pull battle stats";
+          alertEl.textContent = "No estimates available for this roster yet.";
           alertEl.style.display = "block";
         }
-        bodyEl.innerHTML = '<tr><td colspan="4" style="color:#ffe082;">data not yet retrieved, enter limited API key to pull battle stats</td></tr>';
+        bodyEl.innerHTML = '<tr><td colspan="4" style="color:#ffe082;">No estimates available for this roster yet.</td></tr>';
         return;
       }
       if (alertEl) alertEl.style.display = "none";
@@ -1492,12 +1431,8 @@
       ).join("");
     }
     function openBspWindow() {
-      const rows = (latestBspRecord && Array.isArray(latestBspRecord.allStats) && latestBspRecord.allStats.length)
-        ? latestBspRecord.allStats
-        : ((latestBspRecord && Array.isArray(latestBspRecord.top3)) ? latestBspRecord.top3 : []);
-      const title = (latestBspRecord && latestBspRecord.oppName)
-        ? ("BSP — " + latestBspRecord.oppName)
-        : "Battle Stats Predictor (BSP)";
+      const rows = bspRows();
+      const title = "BSP — " + escHtml(bspResolvedTarget?.name || "Roster");
       const win = window.open("", "_blank");
       if (!win) return;
       const htmlRows = rows.map((p, i) =>
@@ -1507,13 +1442,14 @@
         "<!DOCTYPE html><html><head><meta charset='UTF-8'><title>" + escHtml(title) + "</title>" +
         "<style>body{font-family:monospace;background:#121212;color:#e0e0e0;padding:16px;}table{width:100%;max-width:640px;border-collapse:collapse;}th,td{text-align:left;padding:6px 10px;border-bottom:1px solid #2a2a2a;}th{color:#90caf9;}</style></head>" +
         "<body><h2>" + escHtml(title) + "</h2>" +
-        (rows.length ? "<table><thead><tr><th>#</th><th>Player</th><th>Lvl</th><th>Est. Stats</th></tr></thead><tbody>" + htmlRows + "</tbody></table>" : "<p>data not yet retrieved, enter limited API key to pull battle stats</p>") +
+        (rows.length ? "<table><thead><tr><th>#</th><th>Player</th><th>Lvl</th><th>Est. Stats</th></tr></thead><tbody>" + htmlRows + "</tbody></table>" : "<p>No estimates available for this roster yet.</p>") +
         "</body></html>"
       );
       win.document.close();
     }
     function openBspView(alsoNewTab) {
       if (!canViewBspTab()) return;
+      bspSide.value = "enemy";
       switchTab(BSP_TAB_ID);
       if (alsoNewTab) openBspWindow();
     }
@@ -1574,18 +1510,22 @@
           || Number(cachedData.enemy?.ID) !== Number(w.oppId) || (w.end && w.end <= nowTctEpochSec())) return "";
       return [currentUserId, activeRosterFactionId, w.type, w.oppId, w.start, w.end].join(":");
     }
+    function estimatesFor(id, warKey) {
+      const stats = new Map();
+      for (const row of allyEstimates(id)) stats.set(String(row.id), row.estStats);
+      const record = rosterRecords.get(id);
+      if (record && (!record.warKey || record.warKey === "faction_" + id || record.warKey === warKey)) {
+        for (const row of record.allStats) {
+          const n = parseStatNumber(row.estStats);
+          if (n) stats.set(String(row.id), n);
+        }
+      }
+      return stats;
+    }
     function rosterStats(faction) {
       const id = Number(faction.ID);
-      const record = rosterRecords.get(id);
       const war = activeWarInfo;
-      const warKey = war && [war.type, war.oppId, war.start || 0].join("_");
-      const stats = new Map();
-      if (record && (record.warKey === "faction_" + id || record.warKey === warKey)) {
-        for (const row of record.allStats) stats.set(String(row.id), parseStatNumber(row.estStats));
-      }
-      if (faction === cachedData.ally) {
-        for (const row of allyEstimates(id)) stats.set(String(row.id), row.estStats);
-      }
+      const stats = estimatesFor(id, war && Number(war.oppId) === id ? [war.type, id, war.start || 0].join("_") : "faction_" + id);
       if (faction === cachedData.enemy && personalTargets?.context === targetContext()) {
         for (const row of personalTargets.stats) stats.set(String(row.id), row.estStats);
       }
@@ -1633,7 +1573,7 @@
       }
       const stats = rosterStats(enemy);
       if (!enemy.members.some(m => stats.get(String(m.id)))) {
-        summary.textContent = "No estimates for " + enemy.name + ". Open BSP → Pull Roster Stats for the opponent.";
+        summary.textContent = "No estimates for " + enemy.name + ". Check BSP → War opponent.";
         return;
       }
       const ffMap = personalTargets?.context === context && personalTargets.total === total ? personalTargets.ff : null;
@@ -1824,45 +1764,49 @@
       localStorage.removeItem(key);
       return [];
     }
-    async function loadOwnBsp(button) {
-      const status = document.getElementById("ownBspStatus");
-      const key = document.getElementById("bspLimitedKey").value.trim();
-      const id = Number(bspFactionId);
-      const owner = currentUserId;
-      if (!key) {
-        status.textContent = "Enter your FFScouter-registered limited key above to load your faction.";
-        return;
-      }
-      const name = OUR_FACTIONS.find(f => f.id === id)?.name || "Faction " + id;
-      button.disabled = true;
-      status.textContent = "Loading " + name + " members…";
+    // The board login key stays with Torn. Only the separate saved scout key can refresh missing BSP.
+    const bspAttempts = new Map();
+    async function autoBsp(faction, warKey, manual = false) {
+      if (!faction?.members?.length || !boardStarted) return;
+      const id = Number(faction.ID), owner = currentUserId;
+      const stats = estimatesFor(id, warKey);
+      const key = localStorage.getItem("razers_ffs_limited_key") || "";
+      const missing = faction.members.filter(m => !stats.has(String(m.id)));
+      if (!key || (!manual && !missing.length)) return;
+      const slot = allyCacheKey(id);
+      if (!manual && Date.now() < (bspAttempts.get(slot) || 0)) return;
+      bspAttempts.set(slot, Date.now() + 900000);
       try {
-        const faction = Number(cachedData.ally?.ID) === id ? cachedData.ally
-          : await loadFactionCombined(id, keyInput.value.trim());
-        if (owner !== currentUserId || !boardStarted) return;
-        const members = faction.members;
-        if (!members?.length || Number(faction.ID) !== id) throw new Error();
+        const members = manual ? faction.members : missing;
         const raw = await requestFfscouterData(key, members.map(m => m.id));
         if (owner !== currentUserId || !boardStarted) return;
         const rows = parseFfscouterPayload(raw, members).allStats;
-        if (!rows.length) {
-          status.textContent = "No estimates returned for " + name + ".";
-          return;
-        }
-        const cacheKey = allyCacheKey(id);
-        const record = {expires:Date.now() + 86400000, rows:rows.map(({id, estStats}) => ({id, estStats}))};
-        ownBsp.set(cacheKey, record);
-        let saved = "Cached in this browser for 24 hours.";
-        try { localStorage.setItem(cacheKey, JSON.stringify(record)); }
-        catch { saved = "Available until reload only."; }
+        if (!rows.length) return "FFScouter returned no estimates.";
+        const merged = new Map(allyEstimates(id).map(row => [String(row.id), row]));
+        for (const row of rows) merged.set(String(row.id), {id:row.id, estStats:row.estStats});
+        const record = {expires:Date.now()+86400000, rows:[...merged.values()]};
+        ownBsp.set(slot, record);
+        try { localStorage.setItem(slot, JSON.stringify(record)); } catch {}
         renderTables();
-        status.textContent = name + ": loaded " + rows.length + " of " + members.length
-          + " estimates. Open the " + name + " roster to see them. " + saved;
+        if (selectedFactionId === BSP_TAB_ID) renderBspTable();
+        return "Loaded " + rows.length + " estimates for " + faction.name + ".";
       } catch {
-        status.textContent = "Could not load " + name + ". Check the roster and FFScouter key.";
-      } finally {
-        button.disabled = false;
+        return "FFScouter unavailable. Showing cached estimates.";
       }
+    }
+    async function refreshSelectedBsp() {
+      const t = bspResolvedTarget;
+      if (!t) return;
+      const status = document.getElementById("bspPullStatus");
+      if (!document.getElementById("bspLimitedKey").value.trim()) {
+        await loadBspForSelectedFaction(false);
+        status.textContent = "Checked shared data. Fresh predictions need a registered FFScouter key.";
+        return;
+      }
+      if (t.isOpponent) return pullAndSaveFfscouterStats();
+      status.textContent = "Refreshing " + t.name + "…";
+      const result = await autoBsp({ID:t.id, name:t.name, members:t.members}, t.warKey, true);
+      if (bspResolvedTarget?.id === t.id) status.textContent = result || "";
     }
     async function pullAndSaveFfscouterStats() {
       if (ffsBusy) return;
@@ -1872,7 +1816,7 @@
         ? bspKeyEl.value.trim()
         : ((negoKeyEl && negoKeyEl.value.trim()) || (bspKeyEl && bspKeyEl.value.trim()) || localStorage.getItem("razers_ffs_limited_key") || "").trim();
       if (!rawKey) {
-        renderSavedFfscouterStats(null, "data not yet retrieved, enter limited API key to pull battle stats");
+        renderSavedFfscouterStats(null, "No estimates available for this roster yet.");
         return;
       }
       syncLimitedKeyInputs(rawKey);
@@ -2915,29 +2859,7 @@
       linkEl.href = id ? "https://www.torn.com/factions.php?step=profile&ID=" + id : "#";
       linkEl.title = name || "";
       linkEl.innerHTML = "";
-      const label = shortTag || name || "Faction";
-      if (tagImage) {
-        const img = document.createElement("img");
-        img.className = "faction-tag";
-        img.alt = label;
-        img.title = name || label;
-        img.src = String(tagImage).indexOf("http") === 0 ? tagImage : "https://factiontags.torn.com/" + tagImage;
-        img.onerror = function () {
-          this.remove();
-          if (!linkEl.querySelector(".faction-short-tag")) {
-            const span = document.createElement("span");
-            span.className = "faction-short-tag";
-            span.textContent = label;
-            linkEl.appendChild(span);
-          }
-        };
-        linkEl.appendChild(img);
-        return;
-      }
-      const span = document.createElement("span");
-      span.className = "faction-short-tag";
-      span.textContent = label;
-      linkEl.appendChild(span);
+      linkEl.textContent = (linkEl === allyTitleLinkEl ? "Ally: " : "Opponent: ") + (name || shortTag || "Faction");
     }
     const keyInput = document.getElementById("apiKey");
     let currentRefreshInterval = Number(localStorage.getItem("razers_refresh_ms")) || 15000;
@@ -3350,6 +3272,11 @@
       const wasBsp = selectedFactionId === BSP_TAB_ID;
       selectedFactionId = tabId(id);
       if (typeof selectedFactionId === "number" && OUR_FACTIONS.some(f => f.id === selectedFactionId)) {
+        if (activeRosterFactionId !== selectedFactionId) {
+          cachedData.ally = cachedData.enemy = activeWarInfo = null;
+          setFactionTitle(enemyTitleLinkEl, "Loading opponent…", null);
+          updateWarBanner(null, null);
+        }
         activeRosterFactionId = selectedFactionId;
         sessionStorage.setItem("razers_active_roster", String(activeRosterFactionId));
         bspFactionId = selectedFactionId;
@@ -3389,7 +3316,7 @@
       });
       const current = OUR_FACTIONS.find(f => f.id === activeRosterFactionId);
       if (current) {
-        setFactionTitle(allyTitleLinkEl, current.name, current.id, "");
+        setFactionTitle(allyTitleLinkEl, cachedData.ally?.name || current.name, current.id, "");
       }
       if (isTargets) renderTargets();
       else if (isBsp) renderBspFactionSubTabs();
@@ -3568,15 +3495,19 @@
       }
       return normalized;
     }
+    let rosterSeq = 0;
     async function fetchAllData() {
       const key = keyInput.value.trim();
       if (!key) return;
+      const seq = ++rosterSeq;
+      const stale = () => seq !== rosterSeq || key !== keyInput.value.trim();
       statusBarEl.textContent = "Syncing live data...";
       try {
         await Promise.all([syncFlagsFromRemote(), syncRevivesFromRemote(), syncFlightsFromRemote(), syncTermsFromRemote()]);
         // Background ping so TornProxy refreshes exact flight data for opted-in players
         // Runs only on the normal refresh interval (15s/30s/1m), not every 2 seconds
         const userData = await fetchTornApi("/v2/user?selections=basic,faction&key=" + encodeURIComponent(key) + "&comment=RazersWarTracker");
+        if (stale()) return;
         const basicUser = userData.profile || userData.basic || {};
         const detectedName = basicUser.name || userData.name;
         const detectedId = basicUser.id || basicUser.player_id || userData.id || userData.player_id || 0;
@@ -3591,44 +3522,37 @@
         }
         const activeFactionId = getActiveRosterFactionId();
         const allyData = await loadFactionCombined(activeFactionId, key);
+        if (stale() || Number(allyData.ID) !== activeFactionId) return;
+        const warInfo = extractActiveWar(allyData, activeFactionId);
+        const enemyData = warInfo?.oppId ? await loadFactionCombined(warInfo.oppId, key) : null;
+        if (stale() || activeFactionId !== getActiveRosterFactionId() || (enemyData && Number(enemyData.ID) !== Number(warInfo.oppId))) return;
         cachedData.ally = allyData;
+        cachedData.enemy = enemyData;
         updateHospitalTrackers(allyData);
         updateFlightTrackers(allyData, true);
         setFactionTitle(allyTitleLinkEl, allyData.name, allyData.ID, allyData.tagImage, allyData.tag);
-        const warInfo = extractActiveWar(allyData, activeFactionId);
-        let enemyData = null;
-        if (warInfo && warInfo.oppId) {
-          enemyData = await loadFactionCombined(warInfo.oppId, key);
-          cachedData.enemy = enemyData;
+        if (enemyData) {
           updateHospitalTrackers(enemyData);
           updateFlightTrackers(enemyData, false);
           setFactionTitle(enemyTitleLinkEl, enemyData.name, enemyData.ID, enemyData.tagImage, enemyData.tag);
           updateWarBanner(warInfo, enemyData);
-          if (selectedFactionId !== BSP_TAB_ID) {
-            const warKeyNow = String(warInfo.type || "war") + "_" + Number(warInfo.oppId) + "_" + Number(warInfo.start || 0);
-            await Promise.all([
-              loadCachedWarHistoryRecord(warInfo.oppId, warKeyNow),
-              loadCachedFfscouterRecord(warInfo.oppId, warKeyNow),
-              loadCachedFfscouterRecord(activeFactionId, "faction_" + activeFactionId, true)
-            ]);
-          }
         } else {
-          cachedData.enemy = null;
           setFactionTitle(enemyTitleLinkEl, "No Active War", null, "", "—");
           updateWarBanner(null, null);
-          if (selectedFactionId !== BSP_TAB_ID) {
-            const allyIdNum = Number(allyData.ID || activeFactionId || 0);
-            if (allyIdNum) {
-              await Promise.all([
-                loadCachedWarHistoryRecord(allyIdNum, "faction_" + allyIdNum),
-                loadCachedFfscouterRecord(allyIdNum, "faction_" + allyIdNum)
-              ]);
-            }
-          }
         }
-        if (selectedFactionId === BSP_TAB_ID) {
-          await loadBspForSelectedFaction(true);
-        }
+        const allyKey = "faction_" + activeFactionId;
+        const enemyKey = enemyData && [warInfo.type, warInfo.oppId, warInfo.start || 0].join("_");
+        await Promise.all([
+          loadCachedFfscouterRecord(activeFactionId, allyKey, true),
+          enemyData && loadCachedFfscouterRecord(warInfo.oppId, enemyKey, true),
+          selectedFactionId !== BSP_TAB_ID && loadCachedWarHistoryRecord(enemyData?.ID || activeFactionId, enemyKey || allyKey)
+        ]);
+        if (stale()) return;
+        renderTables();
+        void autoBsp(allyData, allyKey);
+        if (enemyData) void autoBsp(enemyData, enemyKey);
+        if (selectedFactionId === BSP_TAB_ID) await loadBspForSelectedFaction(true);
+        if (stale()) return;
         await checkAndHandleWarEnd(activeFactionId, allyData, warInfo, enemyData);
         renderTables();
         updateChains();
@@ -3724,7 +3648,7 @@
       const stats = factionData ? rosterStats(factionData) : new Map();
       if (isAlly) {
         const count = factionData?.members?.filter(m => stats.get(String(m.id))).length || 0;
-        document.getElementById("allyBspLink").textContent = count ? "BSP " + count + "/" + factionData.members.length : "Load ally BSP";
+        document.getElementById("allyBspLink").textContent = count ? "BSP " + count + "/" + factionData.members.length : "Ally BSP · no data";
       }
       applyMyFlagsFilterState(side);
       updateSortHeaders(side);
@@ -3966,6 +3890,8 @@
     }
     function lockBoard(message) {
       ownBsp.clear();
+      bspAttempts.clear();
+      ++rosterSeq;
       targetOwner = null;
       personalTargets = null;
       targetInput("Total").value = targetInput("Key").value = "";
@@ -4000,10 +3926,7 @@
       homeDetected = false;
       updateActiveTab();
       if (selectedFactionId === LOG_TAB_ID) loadFlagAuditLog(false);
-      else if (selectedFactionId === BSP_TAB_ID) {
-        renderBspFactionSubTabs();
-        await loadBspForSelectedFaction(false);
-      } else fetchAllData();
+      fetchAllData();
       scheduleVerify();
     }
     async function tryUnlock(raw) {
