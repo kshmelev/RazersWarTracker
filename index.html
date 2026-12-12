@@ -572,8 +572,9 @@
       </div>
     </div>
     <div class="bsp-faction-tabs" id="bspFactionTabs"></div>
-    <label>Show <select id="bspSide" onchange="loadBspForSelectedFaction(false)"><option value="ally">Selected faction</option><option value="enemy">War opponent</option></select></label>
+    <label>Show <select id="bspSide" onchange="loadBspForSelectedFaction(false)"><option value="both">Both rosters</option><option value="ally">Selected faction</option><option value="enemy">War opponent</option></select></label>
     <details><summary style="cursor:pointer;margin:10px 0">Optional FFScouter refresh</summary>
+    <p class="hint">Refresh &amp; share publishes the selected roster’s names, IDs, levels and estimates to the tracker’s publicly readable database. Your key and personal FF are excluded.</p>
     <div class="bsp-pull-bar">
       <div class="bsp-pull-controls">
         <input type="password" id="bspLimitedKey" autocomplete="off" placeholder="Limited Torn API Key" />
@@ -588,8 +589,8 @@
       No estimates available for this roster yet.
     </div>
     <table>
-      <thead><tr><th>#</th><th>Player</th><th>Lvl</th><th>Est. Battle Stats</th></tr></thead>
-      <tbody id="bspFullBody"><tr><td colspan="4" style="color:#777;">No estimates available for this roster yet.</td></tr></tbody>
+      <thead><tr><th>#</th><th>Player</th><th>Faction</th><th>Lvl</th><th>Est. Battle Stats</th></tr></thead>
+      <tbody id="bspFullBody"><tr><td colspan="5" style="color:#777;">No estimates available for this roster yet.</td></tr></tbody>
     </table>
   </div>
   <div class="log-view" id="flagLogView">
@@ -1057,14 +1058,17 @@
       renderBspFactionSubTabs();
       await loadBspForSelectedFaction(silent);
     }
+    let bspRosters = [];
     const bspSide = document.getElementById("bspSide");
     async function loadBspForSelectedFaction(silent) {
       const seq = ++bspLoadSeq;
       const id = Number(bspFactionId);
-      const viewingAlly = bspSide.value === "ally";
+      const side = bspSide.value;
+      const viewingAlly = side === "ally";
       const status = document.getElementById("bspPullStatus");
       const button = document.getElementById("bspPullBtn");
       if (!silent) {
+        bspRosters = [];
         bspResolvedTarget = null;
         button.disabled = true;
         status.textContent = "Loading roster…";
@@ -1073,7 +1077,8 @@
       try {
         const key = keyInput.value.trim();
         const ally = Number(cachedData.ally?.ID) === id ? cachedData.ally : await loadFactionCombined(id, key);
-        if (seq !== bspLoadSeq || Number(ally.ID) !== id) return;
+        if (seq !== bspLoadSeq) return;
+        if (Number(ally.ID) !== id) throw new Error();
         const war = ally === cachedData.ally ? activeWarInfo : extractActiveWar(ally, id);
         let faction = ally;
         if (!viewingAlly && war?.oppId) {
@@ -1085,26 +1090,48 @@
         const warKey = isOpponent ? [war.type, war.oppId, war.start || 0].join("_") : "faction_" + id;
         const target = {id:Number(faction.ID),name:faction.name,members:faction.members,warKey,isOpponent,allyName:ally.name};
         bspResolvedTarget = target;
+        bspRosters = [target];
+        if (side === "both" && isOpponent) {
+          bspRosters.push({id,name:ally.name,members:ally.members,warKey:"faction_" + id,isOpponent:false});
+        }
         button.disabled = false;
-        button.textContent = isOpponent ? "Refresh opponent BSP" : "Refresh ally BSP";
+        button.textContent = "Refresh & share: " + target.name;
         renderBspTable();
-        await loadCachedFfscouterRecord(target.id, warKey, true);
+        if (!silent || ally !== cachedData.ally) {
+          await Promise.all(bspRosters.map(t => loadCachedFfscouterRecord(t.id, t.warKey, true)));
+        }
         if (seq !== bspLoadSeq) return;
         renderBspTable();
-        if (!silent) status.textContent = !viewingAlly && !isOpponent ? "No opponent. Showing " + ally.name + "." : "";
+        for (const t of bspRosters) void autoBsp({...t, ID:t.id}, t.warKey);
+        if (!silent) status.textContent = side === "enemy" && !isOpponent ? "No opponent. Showing " + ally.name + "." : "";
       } catch {
-        if (seq === bspLoadSeq) status.textContent = "Could not load the selected roster.";
+        if (seq === bspLoadSeq) {
+          status.textContent = "Could not load the selected roster.";
+          if (!bspRosters.length) document.getElementById("bspHeading").textContent = "BSP · Roster unavailable";
+        }
       }
     }
-    function bspRows() {
-      const t = bspResolvedTarget;
-      if (!t) return [];
+    function bspMembers(t) {
       const stats = estimatesFor(t.id, t.warKey);
       if (t.isOpponent && personalTargets?.context === targetContext() && Number(cachedData.enemy?.ID) === t.id) {
         for (const row of personalTargets.stats) stats.set(String(row.id), row.estStats);
       }
-      return t.members.map(m => ({id:m.id, name:m.name, level:m.level, estStats:stats.get(String(m.id))}))
-        .filter(m => m.estStats).sort((a,b) => b.estStats - a.estStats);
+      return t.members.map(m => ({
+        id:m.id, name:m.name, level:m.level, faction:t.name, factionId:t.id,
+        estStats:stats.get(String(m.id)) || 0
+      }));
+    }
+    function bspRows() {
+      return bspRosters.flatMap(bspMembers).sort((a,b) =>
+        b.estStats - a.estStats || String(a.name).localeCompare(String(b.name)));
+    }
+    function bspTableRows(rows) {
+      return rows.map((p, idx) =>
+        "<tr><td>" + (idx + 1) + "</td><td>" + escHtml(p.name) + "</td><td>" +
+        escHtml(p.faction) + "</td><td>" + escHtml(p.level) +
+        '</td><td>' + (p.estStats ? '<span class="bsp-stat-val">' +
+        escHtml(formatStatEstimateShort(p.estStats)) + "</span>" : "—") + "</td></tr>"
+      ).join("");
     }
     function getBspTargetFaction() {
       if (selectedFactionId === BSP_TAB_ID && bspResolvedTarget) {
@@ -1318,7 +1345,11 @@
         const res = await fetch(base + "/negoScouts/" + encodeURIComponent(String(oppId)) + ".json");
         if (!res.ok) return null;
         const data = await res.json();
-        if (!data || !Array.isArray(data.allStats) || !data.allStats.length) return null;
+        if (!data) return null;
+        if (!Array.isArray(data.allStats) || !data.allStats.length) {
+          if (!Array.isArray(data.top3) || !data.top3.length) return null;
+          data.allStats = data.top3;
+        }
         if (data.oppId && Number(data.oppId) !== Number(oppId)) return null;
         if (expectedWarKey && data.warKey && data.warKey !== "faction_" + oppId && String(data.warKey) !== String(expectedWarKey)) {
           return null;
@@ -1331,10 +1362,9 @@
       } catch (e) {}
       return null;
     }
-    async function saveFfscouterRecord(oppId, oppName, payload) {
+    async function saveFfscouterRecord(oppId, oppName, payload, warKey = getCurrentWarKey(oppId)) {
       const base = getDbBaseUrl();
       if (!base || !oppId) return;
-      const warKey = getCurrentWarKey(oppId);
       const recordObj = {
         oppId: Number(oppId),
         oppName: String(oppName || ""),
@@ -1350,13 +1380,13 @@
       latestBspRecord = recordObj;
       renderBspTable();
       try {
-        await fetch(base + "/negoScouter/" + encodeURIComponent(String(oppId)) + ".json", { method: "DELETE" }).catch(() => {});
-        await fetch(base + "/negoScouts/" + encodeURIComponent(String(oppId)) + ".json", {
+        const response = await fetch(base + "/negoScouts/" + encodeURIComponent(String(oppId)) + ".json", {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(recordObj)
         });
-      } catch (e) {}
+        return response.ok;
+      } catch { return false; }
     }
     async function deleteFfscouterRecord(oppId) {
       rosterRecords.delete(Number(oppId));
@@ -1409,48 +1439,38 @@
       const headEl = document.getElementById("bspHeading");
       const alertEl = document.getElementById("bspMissingAlert");
       if (!bodyEl) return;
-      const t = bspResolvedTarget;
       const rows = bspRows();
-      headEl.textContent = t ? (t.isOpponent ? "Opponent: " : "Faction: ") + t.name + " · " + rows.length + "/" + t.members.length : "Loading BSP…";
-      if (!rows.length) {
-        if (alertEl) {
-          alertEl.textContent = "No estimates available for this roster yet.";
-          alertEl.style.display = "block";
-        }
-        bodyEl.innerHTML = '<tr><td colspan="4" style="color:#ffe082;">No estimates available for this roster yet.</td></tr>';
-        return;
-      }
-      if (alertEl) alertEl.style.display = "none";
-      bodyEl.innerHTML = rows.map((p, idx) =>
-        '<tr>' +
-          '<td>' + (idx + 1) + '</td>' +
-          '<td>' + escHtml(p.name) + '</td>' +
-          '<td>' + escHtml(p.level || "-") + '</td>' +
-          '<td><span class="bsp-stat-val">' + escHtml(formatStatEstimateShort(p.estStats)) + '</span></td>' +
-        '</tr>'
-      ).join("");
+      const missing = [];
+      const labels = bspRosters.map(t => {
+        const count = rows.filter(p => p.factionId === t.id && p.estStats).length;
+        if (!count && t.members.length) missing.push(t.name);
+        return (t.isOpponent ? "Opponent: " : "Ally: ") + t.name + " · " + count + "/" + t.members.length;
+      });
+      headEl.textContent = labels.join("   |   ") || "Loading BSP…";
+      alertEl.style.display = missing.length ? "block" : "none";
+      alertEl.textContent = "No estimates loaded for " + missing.join(", ") + ". A dash means unknown, not zero.";
+      bodyEl.innerHTML = rows.length ? bspTableRows(rows) :
+        '<tr><td colspan="5">' + (bspRosters.length ? "No roster members returned." : "Waiting for roster data…") + "</td></tr>";
     }
     function openBspWindow() {
       const rows = bspRows();
-      const title = "BSP — " + escHtml(bspResolvedTarget?.name || "Roster");
+      const title = "BSP — " + escHtml(bspRosters.map(t => t.name).join(" / ") || "Roster");
       const win = window.open("", "_blank");
       if (!win) return;
-      const htmlRows = rows.map((p, i) =>
-        "<tr><td>" + (i + 1) + "</td><td>" + escHtml(p.name) + "</td><td>" + escHtml(p.level || "-") + "</td><td>" + escHtml(formatStatEstimateShort(p.estStats)) + "</td></tr>"
-      ).join("");
+      const htmlRows = bspTableRows(rows);
       win.document.write(
         "<!DOCTYPE html><html><head><meta charset='UTF-8'><title>" + escHtml(title) + "</title>" +
         "<style>body{font-family:monospace;background:#121212;color:#e0e0e0;padding:16px;}table{width:100%;max-width:640px;border-collapse:collapse;}th,td{text-align:left;padding:6px 10px;border-bottom:1px solid #2a2a2a;}th{color:#90caf9;}</style></head>" +
         "<body><h2>" + escHtml(title) + "</h2>" +
-        (rows.length ? "<table><thead><tr><th>#</th><th>Player</th><th>Lvl</th><th>Est. Stats</th></tr></thead><tbody>" + htmlRows + "</tbody></table>" : "<p>No estimates available for this roster yet.</p>") +
+        (rows.length ? "<table><thead><tr><th>#</th><th>Player</th><th>Faction</th><th>Lvl</th><th>Est. Stats</th></tr></thead><tbody>" + htmlRows + "</tbody></table>" : "<p>No estimates available for this roster yet.</p>") +
         "</body></html>"
       );
       win.document.close();
     }
-    function openBspView(alsoNewTab) {
+    async function openBspView(alsoNewTab) {
       if (!canViewBspTab()) return;
       bspSide.value = "enemy";
-      switchTab(BSP_TAB_ID);
+      await switchTab(BSP_TAB_ID);
       if (alsoNewTab) openBspWindow();
     }
     const rosterRecords = new Map();
@@ -1516,8 +1536,10 @@
       const record = rosterRecords.get(id);
       if (record && (!record.warKey || record.warKey === "faction_" + id || record.warKey === warKey)) {
         for (const row of record.allStats) {
-          const n = parseStatNumber(row.estStats);
-          if (n) stats.set(String(row.id), n);
+          if (!row) continue;
+          const n = parseStatNumber(row.estStats) || extractNumericEstimate(row);
+          const uid = row.id ?? row.player_id ?? row.user_id;
+          if (uid && n) stats.set(String(uid), n);
         }
       }
       return stats;
@@ -1766,18 +1788,18 @@
     }
     // The board login key stays with Torn. Only the separate saved scout key can refresh missing BSP.
     const bspAttempts = new Map();
-    async function autoBsp(faction, warKey, manual = false) {
+    async function autoBsp(faction, warKey) {
       if (!faction?.members?.length || !boardStarted) return;
       const id = Number(faction.ID), owner = currentUserId;
       const stats = estimatesFor(id, warKey);
       const key = localStorage.getItem("razers_ffs_limited_key") || "";
       const missing = faction.members.filter(m => !stats.has(String(m.id)));
-      if (!key || (!manual && !missing.length)) return;
+      if (!key || !missing.length) return;
       const slot = allyCacheKey(id);
-      if (!manual && Date.now() < (bspAttempts.get(slot) || 0)) return;
+      if (Date.now() < (bspAttempts.get(slot) || 0)) return;
       bspAttempts.set(slot, Date.now() + 900000);
       try {
-        const members = manual ? faction.members : missing;
+        const members = missing;
         const raw = await requestFfscouterData(key, members.map(m => m.id));
         if (owner !== currentUserId || !boardStarted) return;
         const rows = parseFfscouterPayload(raw, members).allStats;
@@ -1803,10 +1825,23 @@
         status.textContent = "Checked shared data. Fresh predictions need a registered FFScouter key.";
         return;
       }
-      if (t.isOpponent) return pullAndSaveFfscouterStats();
+      if (ffsBusy) return;
+      ffsBusy = true;
       status.textContent = "Refreshing " + t.name + "…";
-      const result = await autoBsp({ID:t.id, name:t.name, members:t.members}, t.warKey, true);
-      if (bspResolvedTarget?.id === t.id) status.textContent = result || "";
+      try {
+        const key = document.getElementById("bspLimitedKey").value.trim();
+        const raw = await requestFfscouterData(key, t.members.map(m => m.id));
+        const parsed = parseFfscouterPayload(raw, t.members);
+        if (!parsed.allStats.length) {
+          status.textContent = "No estimates returned for " + t.name + ".";
+          return;
+        }
+        const shared = await saveFfscouterRecord(t.id, t.name, parsed, t.warKey);
+        renderTables();
+        status.textContent = t.name + ": " + parsed.allStats.length + (shared ? " estimates shared." : " estimates loaded locally. Database write failed.");
+      } catch {
+        status.textContent = "Could not refresh " + t.name + ". Check FFScouter registration.";
+      } finally { ffsBusy = false; }
     }
     async function pullAndSaveFfscouterStats() {
       if (ffsBusy) return;
@@ -3259,6 +3294,7 @@
       if (e.target.tagName === "BUTTON" && e.target.dataset.id) {
         const rawId = e.target.dataset.id;
         const parsedId = tabId(rawId);
+        if (parsedId === BSP_TAB_ID) bspSide.value = "both";
         switchTab(parsedId);
       }
     });
