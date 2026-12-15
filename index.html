@@ -278,9 +278,66 @@
     #filterFields input[type=checkbox] { margin:0; width:auto; accent-color:#1e88e5; }
     #filterFields input[type=number] { width:68px; }
     #filterFields #statBands { flex-basis:100%; }
+    /* Small inline symbols share the surrounding control's hit area. */
+    .glyph { width:16px; height:16px; flex:none; vertical-align:-3px; pointer-events:none; }
+    .tabs button, .bsp-faction-tabs button, .panel-header button, .load-btn { gap:5px; }
+    .tabs button[data-id], .bsp-faction-tabs button { background:linear-gradient(#252e3b,#171e29); color:#dfe7f3; border-color:#374353; padding:5px 11px; min-height:38px; }
+    .tabs button[data-id] .glyph,.bsp-faction-tabs .glyph { width:25px;height:25px;filter:drop-shadow(0 2px 2px #0009); }
+    .tabs [data-id] .g-bsp,.tabs [data-id] .g-log { width:19px;height:19px;color:#f2c47e; }
+    .tabs button[data-id]:hover,.bsp-faction-tabs button:hover { border-color:#90bdea; }
+    .tabs button[data-id].active,.bsp-faction-tabs button.active { border-color:#daa755;color:#ffe2a6; background:linear-gradient(#473727,#281f1a); box-shadow:inset 0 -2px #eab767; }
+    .panel-header button:not(.collapse-btn) { min-height:26px; }
+    .panel-header button .glyph,.chain-badge .glyph { width:15px;height:15px; }
+    .g-bell,.alarm-btn.alarm-active { color:#ffcd68; }
+    .g-eye,.g-filter,.g-plane { color:#87cbff; }
+    .g-cross,.g-clear { color:#ff8c91; }
+    .g-chain,.g-globe { color:#c7acff; }
+    .g-check { color:#74ddad; }
+    .g-jail,.flag-on_it .g-focus { color:#ffc980; }
+    .alarm-btn,.flag-btn { opacity:1;color:#8898ad; min-width:20px;min-height:22px; }
+    .alarm-btn:hover,.flag-btn:hover { color:white; opacity:1; background:#394352; }
+    .alarm-btn .glyph,.flag-btn .glyph {width:15px;height:15px}
+    .chain-badge .glyph,td>.glyph,summary .glyph,.flag-subline .glyph,.atk-btn .glyph { margin-right:4px; }
+    td>.glyph,.flag-subline .glyph,.atk-btn .glyph {width:13px;height:13px;vertical-align:-2px}
+    .flag-subline .glyph {margin-left:2px}
+    button:focus-visible,summary:focus-visible {outline:2px solid #ffcc79;outline-offset:2px}
+    @media(max-width:850px) {
+      .tabs button[data-id],.bsp-faction-tabs button { padding:4px 7px; font-size:.75rem; min-height:34px; }
+      .tabs button[data-id] .glyph,.bsp-faction-tabs .glyph {width:20px;height:20px}
+      .atk-btn .glyph,td>.glyph {display:none}
+    }
   </style>
 </head>
 <body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="ico-eye" viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+<symbol id="ico-bell" viewBox="0 0 24 24"><path d="M4 17h16l-2-4V9a6 6 0 0 0-12 0v4ZM10 20q2 3 4 0M12 2v1" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+<symbol id="ico-mute" viewBox="0 0 24 24"><path d="M3 3l18 18M6 9v4l-2 4h13M9 4a6 6 0 0 1 9 5v4M10 20q2 3 4 0" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+<symbol id="ico-flag" viewBox="0 0 24 24"><path d="M5 22V4c5-5 9 4 15-1v11c-6 5-10-4-15 1" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+<symbol id="ico-cross" viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+<symbol id="ico-clear" viewBox="0 0 24 24"><path d="M5 22V4c5-5 9 4 15-1v7M5 15q3-2 6-1M15 15l6 6m-6 0 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+<symbol id="ico-focus" viewBox="0 0 24 24"><path d="M3 8V3h5M16 3h5v5m0 8v5h-5M8 21H3v-5M12 7a5 5 0 1 1 0 10 5 5 0 1 1 0-10M12 11v2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+<symbol id="ico-chain" viewBox="0 0 24 24"><path d="M9 8l3-3a5 5 0 0 1 7 7l-3 3M15 16l-3 3a5 5 0 0 1-7-7l3-3M8 16l8-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+<symbol id="ico-plane" viewBox="0 0 24 24"><path d="M21 3q-2-1-4 1l-5 5-8-2-2 2 7 4-3 4-3-.5-1 1.5 4 1 1 4 1.5-1-.5-3 4-3 4 7 2-2-2-8 5-6q2-2 0-4Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+<symbol id="ico-globe" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 1 1 0-20M2 12h20M12 2q-9 10 0 20 9-10 0-20" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+<symbol id="ico-check" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 1 1 0-20M7 12l3 3 7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+<symbol id="ico-jail" viewBox="0 0 24 24"><path d="M3 5h18M3 19h18M6 3v18M12 3v18M18 3v18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+<symbol id="ico-filter" viewBox="0 0 24 24"><path d="M3 6h3m6 0h9M3 18h9m6 0h3M9 3a3 3 0 1 1 0 6 3 3 0 1 1 0-6M15 15a3 3 0 1 1 0 6 3 3 0 1 1 0-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+<symbol id="ico-bsp" viewBox="0 0 24 24"><path d="M3 20V11h4v9ZM10 20V4h4v16ZM17 20V8h4v12Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+<symbol id="ico-log" viewBox="0 0 24 24"><path d="M5 3h14v18H5ZM9 8h6M9 12h6M9 16h4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+<symbol id="ico-clock" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 1 1 0-20M12 6v6l4 2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+<symbol id="ico-pin" viewBox="0 0 24 24"><path d="M12 22S4 14 4 10a8 8 0 1 1 16 0c0 4-8 12-8 12ZM12 7a3 3 0 1 1 0 6 3 3 0 0 1 0-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+<symbol id="ico-refresh" viewBox="0 0 24 24"><path d="M4 10a8 8 0 0 1 14-4l2 3M20 4v5h-5M20 14a8 8 0 0 1-14 4l-2-3M4 20v-5h5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+<symbol id="ico-plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+<linearGradient id="gem40449" x2="0" y2="1"><stop stop-color="#63dbff"/><stop offset=".36" stop-color="#125198"/><stop offset="1" stop-color="#090e20"/></linearGradient>
+<symbol id="ico-40449" viewBox="0 0 24 24"><path d="M12 1 22 4 20 15 12 23 4 15 2 4Z" fill="url(#gem40449)" stroke="#63dbff" stroke-width="1.3"/><path d="M12 2V21L5 14 3 5Z" fill="#fff" opacity=".13"/><path fill="#63dbff" fill-rule="evenodd" d="M5 7h14l-4 6h-3l4 4-3 2-5-7 2-2h4l1-1H7Z" stroke="#fff" stroke-width=".4"/></symbol>
+<linearGradient id="gem48277" x2="0" y2="1"><stop stop-color="#ff9c60"/><stop offset=".36" stop-color="#a1232c"/><stop offset="1" stop-color="#090e20"/></linearGradient>
+<symbol id="ico-48277" viewBox="0 0 24 24"><path d="M12 1 22 4 20 15 12 23 4 15 2 4Z" fill="url(#gem48277)" stroke="#ff9c60" stroke-width="1.3"/><path d="M12 2V21L5 14 3 5Z" fill="#fff" opacity=".13"/><path fill="#ff9c60" fill-rule="evenodd" d="M12 19Q4 17 8 9l2 2q3-3 1-7 6 3 4 8l2-2q3 6-5 9l1-3-1-3-2 3Z" stroke="#fff" stroke-width=".4"/></symbol>
+<linearGradient id="gem48628" x2="0" y2="1"><stop stop-color="#cca5ff"/><stop offset=".36" stop-color="#5f31ae"/><stop offset="1" stop-color="#090e20"/></linearGradient>
+<symbol id="ico-48628" viewBox="0 0 24 24"><path d="M12 1 22 4 20 15 12 23 4 15 2 4Z" fill="url(#gem48628)" stroke="#cca5ff" stroke-width="1.3"/><path d="M12 2V21L5 14 3 5Z" fill="#fff" opacity=".13"/><path fill="#cca5ff" fill-rule="evenodd" d="M12 5l6 7-6 7-6-7Zm0 4-2 3 2 3 2-3Z" stroke="#fff" stroke-width=".4"/></symbol>
+<linearGradient id="gem40385" x2="0" y2="1"><stop stop-color="#60f5bb"/><stop offset=".36" stop-color="#00645d"/><stop offset="1" stop-color="#090e20"/></linearGradient>
+<symbol id="ico-40385" viewBox="0 0 24 24"><path d="M12 1 22 4 20 15 12 23 4 15 2 4Z" fill="url(#gem40385)" stroke="#60f5bb" stroke-width="1.3"/><path d="M12 2V21L5 14 3 5Z" fill="#fff" opacity=".13"/><path fill="#60f5bb" fill-rule="evenodd" d="M5 8l7 3 7-3-2 4-5 2-5-2Zm2 6 5 2 5-2-5 5Z" stroke="#fff" stroke-width=".4"/></symbol>
+</defs></svg>
   <div id="lockScreen">
     <form class="lock-card" id="lockForm" onsubmit="return false">
       <img class="lock-banner" src="razers.png" alt="Razers" />
@@ -315,7 +372,7 @@
         <option value="60000">1m (3/min)</option>
         <option value="300000">5m (0.6/min)</option>
       </select>
-      <button class="load-btn" onclick="manualLoad()">Load</button>
+      <button class="load-btn" onclick="manualLoad()"><svg class="glyph g-refresh" aria-hidden="true" focusable="false"><use href="#ico-refresh"/></svg>Load</button>
     </div>
   </div>
   <div class="sub-bar">
@@ -405,12 +462,12 @@
     </div>
   </div>
   <details id="warFilters">
-    <summary>Ranked War Filter <span id="filterCount" aria-live="polite"></span></summary>
+    <summary><svg class="glyph g-filter" aria-hidden="true" focusable="false"><use href="#ico-filter"/></svg>Ranked War Filter <span id="filterCount" aria-live="polite"></span></summary>
     <div class="filter-line">
       <select id="filterPresets" aria-label="Saved presets"></select>
       <button id="deletePreset" disabled>Delete</button>
       <input id="presetName" maxlength="48" placeholder="Preset name" aria-label="Preset name">
-      <button id="addPreset" class="load-btn">+ Add preset</button>
+      <button id="addPreset" class="load-btn"><svg class="glyph g-plus" aria-hidden="true" focusable="false"><use href="#ico-plus"/></svg>Add preset</button>
       <button id="clearFilters">Reset filters</button>
       <span id="filterNotice" role="status"></span>
     </div>
@@ -451,18 +508,14 @@
           <button class="collapse-btn" id="allyCollapseBtn" onclick="togglePanel('ally')">[-]</button>
           <h2><a id="allyTitleLink" class="faction-title-link" href="#" target="_blank" title="Razers">Razers</a></h2>
           <button class="med-scan-btn" id="allyReviveBtn" onclick="scanFactionHospitalRevives('ally')" title="Check hospitalized members on this faction for revives">
-            <svg class="med-scan-icon" viewBox="0 0 100 100" aria-hidden="true">
-              <circle cx="50" cy="50" r="44" fill="#ffffff" stroke="#111111" stroke-width="7" />
-              <rect x="40" y="22" width="20" height="56" fill="#e52521" />
-              <rect x="22" y="40" width="56" height="20" fill="#e52521" />
-            </svg>
+            <svg class="glyph g-cross" aria-hidden="true" focusable="false"><use href="#ico-cross"/></svg>
           </button>
-          <button class="master-alarm-btn" id="allyMasterBtn" onclick="toggleFactionMasterAlarm('ally')" title="Toggle All Ally Alarms">🔔 All</button>
-          <button class="my-flags-btn" id="allyMyFlagsBtn" onclick="toggleMyFlagsFilter('ally')" title="Show targets flagged by you or with an alarm set">👁 My Flags</button>
-          <button class="clear-flags-btn" onclick="clearFactionFlags('ally')" title="Clear your flags on this faction only">+⚔ Clear</button>
-          <button class="clear-flags-btn" id="masterClearBtn" style="display:none" onclick="masterClearAllFlags()" title="Clear every flag on both factions visible on this page">⚔ All</button>
+          <button class="master-alarm-btn" id="allyMasterBtn" onclick="toggleFactionMasterAlarm('ally')" title="Toggle All Ally Alarms"><svg class="glyph g-bell" aria-hidden="true" focusable="false"><use href="#ico-bell"/></svg>All</button>
+          <button class="my-flags-btn" id="allyMyFlagsBtn" onclick="toggleMyFlagsFilter('ally')" title="Show targets flagged by you or with an alarm set"><svg class="glyph g-eye" aria-hidden="true" focusable="false"><use href="#ico-eye"/></svg>My Flags</button>
+          <button class="clear-flags-btn" onclick="clearFactionFlags('ally')" title="Clear your flags on this faction only"><svg class="glyph g-clear" aria-hidden="true" focusable="false"><use href="#ico-clear"/></svg>Clear</button>
+          <button class="clear-flags-btn" id="masterClearBtn" style="display:none" onclick="masterClearAllFlags()" title="Clear every flag on both factions visible on this page"><svg class="glyph g-clear" aria-hidden="true" focusable="false"><use href="#ico-clear"/></svg>All</button>
         </div>
-        <span class="chain-badge" id="allyChain">⛓️ --</span>
+        <span class="chain-badge" id="allyChain"><svg class="glyph g-chain" aria-hidden="true" focusable="false"><use href="#ico-chain"/></svg>--</span>
       </div>
       <div class="panel-body">
         <table>
@@ -485,17 +538,13 @@
           <button class="collapse-btn" id="enemyCollapseBtn" onclick="togglePanel('enemy')">[-]</button>
           <h2><a id="enemyTitleLink" class="faction-title-link" href="#" target="_blank" title="Warring Opponent">Opponent</a></h2>
           <button class="med-scan-btn" id="enemyReviveBtn" onclick="scanFactionHospitalRevives('enemy')" title="Check hospitalized members on this faction for revives">
-            <svg class="med-scan-icon" viewBox="0 0 100 100" aria-hidden="true">
-              <circle cx="50" cy="50" r="44" fill="#ffffff" stroke="#111111" stroke-width="7" />
-              <rect x="40" y="22" width="20" height="56" fill="#e52521" />
-              <rect x="22" y="40" width="56" height="20" fill="#e52521" />
-            </svg>
+            <svg class="glyph g-cross" aria-hidden="true" focusable="false"><use href="#ico-cross"/></svg>
           </button>
-          <button class="master-alarm-btn" id="enemyMasterBtn" onclick="toggleFactionMasterAlarm('enemy')" title="Toggle All Enemy Alarms">🔔 All</button>
-          <button class="my-flags-btn" id="enemyMyFlagsBtn" onclick="toggleMyFlagsFilter('enemy')" title="Show targets flagged by you or with an alarm set">👁 My Flags</button>
-          <button class="clear-flags-btn" onclick="clearFactionFlags('enemy')" title="Clear your flags on this faction only">+⚔ Clear</button>
+          <button class="master-alarm-btn" id="enemyMasterBtn" onclick="toggleFactionMasterAlarm('enemy')" title="Toggle All Enemy Alarms"><svg class="glyph g-bell" aria-hidden="true" focusable="false"><use href="#ico-bell"/></svg>All</button>
+          <button class="my-flags-btn" id="enemyMyFlagsBtn" onclick="toggleMyFlagsFilter('enemy')" title="Show targets flagged by you or with an alarm set"><svg class="glyph g-eye" aria-hidden="true" focusable="false"><use href="#ico-eye"/></svg>My Flags</button>
+          <button class="clear-flags-btn" onclick="clearFactionFlags('enemy')" title="Clear your flags on this faction only"><svg class="glyph g-clear" aria-hidden="true" focusable="false"><use href="#ico-clear"/></svg>Clear</button>
         </div>
-        <span class="chain-badge" id="enemyChain">⛓️ --</span>
+        <span class="chain-badge" id="enemyChain"><svg class="glyph g-chain" aria-hidden="true" focusable="false"><use href="#ico-chain"/></svg>--</span>
       </div>
       <div class="panel-body">
         <table>
@@ -554,6 +603,13 @@
   </div>
   </div>
   <script>
+    function glyph(name) {
+      return '<svg class="glyph g-' + name + '" aria-hidden="true" focusable="false"><use href="#ico-' + name + '"/></svg>';
+    }
+    const stateIcons = new Map([["Hospital","cross"],["Okay","check"],["Traveling","plane"],["Abroad","globe"],["Jail","jail"]]);
+    function stateGlyph(state) {
+      return stateIcons.has(state) ? glyph(stateIcons.get(state)) : "";
+    }
     const OUR_FACTIONS = [
       { id: 40449, name: "Razers" },
       { id: 48277, name: "HellRazers" },
@@ -991,7 +1047,7 @@
       const container = document.getElementById("bspFactionTabs");
       if (!container) return;
       container.innerHTML = OUR_FACTIONS.map(f =>
-        '<button type="button" class="' + (Number(f.id) === Number(bspFactionId) ? "active" : "") + '" onclick="selectBspFaction(' + f.id + ')">' + escHtml(f.name) + '</button>'
+        '<button type="button" class="' + (Number(f.id) === Number(bspFactionId) ? "active" : "") + '" onclick="selectBspFaction(' + f.id + ')">' + glyph(f.id) + escHtml(f.name) + '</button>'
       ).join("");
     }
     async function selectBspFaction(facId, silent) {
@@ -2451,7 +2507,8 @@
       activeAlarms[id] = !activeAlarms[id];
       localStorage.setItem("razers_alarms", JSON.stringify(activeAlarms));
       btn.classList.toggle("alarm-active", activeAlarms[id]);
-      btn.textContent = activeAlarms[id] ? "🔔" : "🔕";
+      btn.innerHTML = glyph(activeAlarms[id] ? "bell" : "mute");
+      btn.setAttribute("aria-pressed", String(activeAlarms[id]));
       updateMasterButtonStates();
       if (myFlagsOnlyState.ally || myFlagsOnlyState.enemy) renderTables();
     }
@@ -2469,7 +2526,8 @@
       const btn = document.getElementById(side === "enemy" ? "enemyMyFlagsBtn" : "allyMyFlagsBtn");
       if (!btn) return;
       btn.classList.toggle("filter-active", active);
-      btn.textContent = active ? "👁 My Flags & 🔔" : "👁 All";
+      btn.innerHTML = glyph("eye") + (active ? "My flags & alarms" : "All");
+      btn.setAttribute("aria-pressed", String(active));
     }
     function toggleMyFlagsFilter(side) {
       if (side !== "ally" && side !== "enemy") return;
@@ -2484,14 +2542,14 @@
         const someAllyActive = cachedData.ally.members.some(m => activeAlarms[m.id]);
         const btn = document.getElementById("allyMasterBtn");
         btn.classList.toggle("alarm-active", allAllyActive || someAllyActive);
-        btn.textContent = allAllyActive ? "🔔 All On" : (someAllyActive ? "🔔 Some" : "🔕 All Off");
+        btn.innerHTML = glyph(someAllyActive ? "bell" : "mute") + (allAllyActive ? "All On" : (someAllyActive ? "Some" : "All Off"));
       }
       if (cachedData.enemy && cachedData.enemy.members && cachedData.enemy.members.length > 0) {
         const allEnemyActive = cachedData.enemy.members.every(m => activeAlarms[m.id]);
         const someEnemyActive = cachedData.enemy.members.some(m => activeAlarms[m.id]);
         const btn = document.getElementById("enemyMasterBtn");
         btn.classList.toggle("alarm-active", allEnemyActive || someEnemyActive);
-        btn.textContent = allEnemyActive ? "🔔 All On" : (someEnemyActive ? "🔔 Some" : "🔕 All Off");
+        btn.innerHTML = glyph(someEnemyActive ? "bell" : "mute") + (allEnemyActive ? "All On" : (someEnemyActive ? "Some" : "All Off"));
       }
       updateMasterClearVisibility();
     }
@@ -2820,19 +2878,19 @@
     const tabContainer = document.getElementById("factionTabs");
     OUR_FACTIONS.forEach(fac => {
       const btn = document.createElement("button");
-      btn.textContent = fac.name;
+      btn.innerHTML = glyph(fac.id) + escHtml(fac.name);
       btn.dataset.id = fac.id;
       tabContainer.appendChild(btn);
     });
     const bspTabBtn = document.createElement("button");
-    bspTabBtn.textContent = "BSP";
+    bspTabBtn.innerHTML = glyph("bsp") + "BSP";
     bspTabBtn.dataset.id = BSP_TAB_ID;
     bspTabBtn.title = "Battle Stats Predictor (Faction members, BeaverTamer & Trex)";
     bspTabBtn.style.display = "none";
     tabContainer.appendChild(bspTabBtn);
 
     const logTabBtn = document.createElement("button");
-    logTabBtn.textContent = "Log";
+    logTabBtn.innerHTML = glyph("log") + "Log";
     logTabBtn.dataset.id = LOG_TAB_ID;
     logTabBtn.title = "Flag clear log (Leaders, Co-Leaders, BeaverTamer & Trex)";
     logTabBtn.style.display = "none";
@@ -2959,8 +3017,9 @@
       filterNotice.textContent = "Preset deleted.";
     };
     tabContainer.addEventListener("click", e => {
-      if (e.target.tagName === "BUTTON" && e.target.dataset.id) {
-        const rawId = e.target.dataset.id;
+      const button = e.target.closest("button[data-id]");
+      if (button) {
+        const rawId = button.dataset.id;
         const parsedId = tabId(rawId);
         switchTab(parsedId);
       }
@@ -3273,18 +3332,18 @@
       return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
     }
     function renderChainBadge(factionData, el, isAlly) {
-      if (!factionData || !factionData.chain) { el.textContent = "⛓️ None"; el.className = "chain-badge"; return; }
+      if (!factionData || !factionData.chain) { el.innerHTML = glyph("chain") + "None"; el.className = "chain-badge"; return; }
       const c = factionData.chain;
       const now = nowTctEpochSec();
-      if (c.cooldown > 0 && c.cooldown - now > 0) { el.textContent = "⛓️ " + (c.current || 0) + " (CD " + formatMMSS(c.cooldown - now) + ")"; el.className = "chain-badge chain-cooldown"; return; }
-      if (!c.current) { el.textContent = "⛓️ None"; el.className = "chain-badge"; return; }
+      if (c.cooldown > 0 && c.cooldown - now > 0) { el.innerHTML = glyph("chain") + Number(c.current || 0) + " (CD " + formatMMSS(c.cooldown - now) + ")"; el.className = "chain-badge chain-cooldown"; return; }
+      if (!c.current) { el.innerHTML = glyph("chain") + "None"; el.className = "chain-badge"; return; }
       const timeoutRem = c.timeout > 0 ? Math.max(0, c.end - now) : 0;
       if (timeoutRem > 0) {
-        el.textContent = "⛓️ " + c.current + "/" + (c.max || "?") + " (" + formatMMSS(timeoutRem) + ")";
+        el.innerHTML = glyph("chain") + Number(c.current) + "/" + (Number(c.max) || "?") + " (" + formatMMSS(timeoutRem) + ")";
         if ((isAlly && timeoutRem < 60) || (!isAlly && timeoutRem <= 60)) el.className = "chain-badge timer-red-fast";
         else if (isAlly && timeoutRem < 150) el.className = "chain-badge timer-yellow-slow";
         else el.className = "chain-badge chain-active";
-      } else { el.textContent = "⛓️ " + c.current; el.className = "chain-badge"; }
+      } else { el.innerHTML = glyph("chain") + Number(c.current); el.className = "chain-badge"; }
     }
     function updateChains() {
       renderChainBadge(cachedData.ally, allyChainEl, true);
@@ -3427,7 +3486,7 @@
           dataAttrs = ' data-until="' + m.until + '" data-state="' + m.rawState + '" data-city="' + m.city + '" data-id="' + m.id + '" data-ally="' + (isAlly ? "1" : "0") + '"';
         }
         const readyClass = isAttackReady(m.rawState, diff, m.city) ? " atk-ready" : "";
-        const actionCell = m.rawState === "Fallen" ? '<td style="color:#666;">-</td>' : '<td><a class="atk-btn' + readyClass + '" href="https://www.torn.com/page.php?sid=attack&user2ID=' + m.id + '" target="_blank">Attack</a></td>';
+        const actionCell = m.rawState === "Fallen" ? '<td style="color:#666;">-</td>' : '<td><a class="atk-btn' + readyClass + '" href="https://www.torn.com/page.php?sid=attack&user2ID=' + m.id + '" target="_blank"><svg class="glyph g-focus" aria-hidden="true" focusable="false"><use href="#ico-focus"/></svg>Attack</a></td>';
 
         const revEntry = reviveCache[String(m.id)];
         const isRevivable = Boolean(revEntry && revEntry.revivable === true);
@@ -3439,7 +3498,7 @@
         const mine = calls.find(c => c.by === currentUserName) || null;
         const flagType = latest ? latest.type : "";
         const myType = mine ? mine.type : "";
-        const flagIcon = myType === "med" ? "+" : (myType === "on_it" ? "⚔" : "+");
+        const flagIcon = glyph(myType === "med" ? "cross" : myType === "on_it" ? "focus" : "flag");
         const flagBtnClass = "flag-btn" + (myType ? " flag-" + myType : "");
         const flagTitle = mine
           ? (myType === "med" ? "Medding. Tap for On It." : "On It. Tap for Off.")
@@ -3454,10 +3513,10 @@
             ? "flag-by flag-by-outsider"
             : ("flag-by" + (i === 0 ? " flag-by-latest" : ""));
           const suffix = isOutsider ? " (outsider)" : "";
-          return '<span class="' + nameCls + '" title="' + escHtml(c.by + suffix) + '">· ' + escHtml(c.by) + " " + (c.type === "on_it" ? "⚔" : "+") + '</span>';
+          return '<span class="' + nameCls + '" title="' + escHtml(c.by + suffix) + '">· ' + escHtml(c.by) + " " + glyph(c.type === "on_it" ? "focus" : "cross") + '</span>';
         }).join("");
         const subLineHtml = flagType
-          ? '<div class="flag-subline flag-' + flagType + '"><span class="flag-arrow">↳</span><span>' + (flagType === "med" ? "+ Medding" : "⚔ On It") + '</span>' + namesHtml + '</div>'
+          ? '<div class="flag-subline flag-' + flagType + '"><span class="flag-arrow">↳</span><span>' + (flagType === "med" ? glyph("cross") + "Medding" : glyph("focus") + "On It") + '</span>' + namesHtml + '</div>'
           : "";
 
         let flagElapsedHtml = "";
@@ -3469,7 +3528,7 @@
           flagElapsedHtml = '<span class="flag-elapsed" data-at="' + latest.at + '">' + eText + '</span>';
         }
 
-        return '<tr class="' + rowFlagClass + '"><td><div class="player-stack"><div class="player-cell"><button class="' + (activeAlarms[m.id] ? "alarm-btn alarm-active" : "alarm-btn") + '" onclick="toggleAlarm(\'' + m.id + '\', this)">' + (activeAlarms[m.id] ? "🔔" : "🔕") + '</button><span class="dot dot-' + m.onlineState + '"></span><a class="' + nameClass + '" href="https://www.torn.com/profiles.php?XID=' + m.id + '" target="_blank" title="' + nameTitle + '">' + m.name + '</a><span class="last-act">' + m.lastAct + '</span><button class="' + flagBtnClass + '" onclick="cycleTargetFlag(\'' + m.id + '\')" title="' + flagTitle + '">' + flagIcon + '</button>' + singleUnflagBtn + '</div>' + subLineHtml + '</div></td><td>' + m.level + '</td>' + (isAlly ? "" : '<td class="bsp-stat-val">' + (stats.get(String(m.id)) ? formatStatEstimateShort(stats.get(String(m.id))) : "—") + '</td>') + '<td class="' + m.rawState + '">' + m.label + '</td><td><span class="timer ' + alertClass + '"' + dataAttrs + '>' + timerText + '</span>' + flagElapsedHtml + '</td>' + actionCell + '</tr>';
+        return '<tr class="' + rowFlagClass + '"><td><div class="player-stack"><div class="player-cell"><button class="' + (activeAlarms[m.id] ? "alarm-btn alarm-active" : "alarm-btn") + '" aria-pressed="' + Boolean(activeAlarms[m.id]) + '" title="Toggle alarm for ' + escHtml(m.name) + '" onclick="toggleAlarm(\'' + m.id + '\', this)">' + glyph(activeAlarms[m.id] ? "bell" : "mute") + '</button><span class="dot dot-' + m.onlineState + '"></span><a class="' + nameClass + '" href="https://www.torn.com/profiles.php?XID=' + m.id + '" target="_blank" title="' + nameTitle + '">' + m.name + '</a><span class="last-act">' + m.lastAct + '</span><button class="' + flagBtnClass + '" onclick="cycleTargetFlag(\'' + m.id + '\')" title="' + flagTitle + '">' + flagIcon + '</button>' + singleUnflagBtn + '</div>' + subLineHtml + '</div></td><td>' + m.level + '</td>' + (isAlly ? "" : '<td class="bsp-stat-val">' + (stats.get(String(m.id)) ? formatStatEstimateShort(stats.get(String(m.id))) : "—") + '</td>') + '<td class="' + m.rawState + '">' + stateGlyph(m.rawState) + m.label + '</td><td><span class="timer ' + alertClass + '"' + dataAttrs + '>' + timerText + '</span>' + flagElapsedHtml + '</td>' + actionCell + '</tr>';
       }).join("");
       return list.length;
     }
