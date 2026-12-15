@@ -139,6 +139,11 @@
     .panel-header h2 { margin: 0; font-size: 1rem; display: flex; align-items: center; min-width: 0; flex: 0 1 auto; overflow: hidden; }
     .faction-title-link { color: #fff; text-decoration: none; display: inline-flex; align-items: center; min-width: 0; max-width: 100%; }
     .faction-title-link:hover { opacity: 0.85; }
+    .faction-title-link { gap:5px; }
+    .faction-icon { display:inline-flex;align-items:center;flex:none;pointer-events:none; }
+    .faction-icon img { width:25px;height:19px;object-fit:contain; }
+    .faction-icon img:not(.ready),.faction-icon img.ready + svg { display:none; }
+    .faction-icon:empty { display:none; }
     .faction-tag { height: 22px; width: auto; max-width: 88px; object-fit: contain; display: block; }
     .faction-short-tag { font-size: 0.82rem; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; }
     .master-alarm-btn, .clear-flags-btn, .med-scan-btn, .my-flags-btn {
@@ -1047,7 +1052,7 @@
       const container = document.getElementById("bspFactionTabs");
       if (!container) return;
       container.innerHTML = OUR_FACTIONS.map(f =>
-        '<button type="button" class="' + (Number(f.id) === Number(bspFactionId) ? "active" : "") + '" onclick="selectBspFaction(' + f.id + ')">' + glyph(f.id) + escHtml(f.name) + '</button>'
+        '<button type="button" class="' + (Number(f.id) === Number(bspFactionId) ? "active" : "") + '" onclick="selectBspFaction(' + f.id + ')">' + factionIcon(f.id) + escHtml(f.name) + '</button>'
       ).join("");
     }
     async function selectBspFaction(facId, silent) {
@@ -2622,11 +2627,72 @@
     const allyTitleLinkEl = document.getElementById("allyTitleLink");
     const enemyTitleLinkEl = document.getElementById("enemyTitleLink");
 
+    const factionTags = new Map();
+    const tagCacheKey = id => "razers_tag_" + id;
+    const tagLifetime = 86400000;
+    function tornTagUrl(value) {
+      if (!value || typeof value !== "string") return "";
+      try {
+        const url = new URL(value, "https://factiontags.torn.com/");
+        return url.protocol === "https:" && url.hostname.endsWith(".torn.com") &&
+          /[.](png|gif|jpe?g|webp)$/i.test(url.pathname) ? url.href : "";
+      } catch { return ""; }
+    }
+    for (const {id} of OUR_FACTIONS) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(tagCacheKey(id)));
+        const url = tornTagUrl(saved?.url);
+        if (url) factionTags.set(id, {url, time:Number(saved.time) || 0});
+      } catch {}
+    }
+    function factionIcon(id) {
+      const url = factionTags.get(Number(id))?.url;
+      const fallback = OUR_FACTIONS.some(f => f.id === Number(id)) ? glyph(id) : "";
+      return '<span class="faction-icon" data-tag-id="' + Number(id) + '">' +
+        (url ? '<img alt="" referrerpolicy="no-referrer" src="' + escHtml(url) + '">' : "") +
+        fallback + '</span>';
+    }
+    document.addEventListener("load", e => {
+      if (e.target.matches?.(".faction-icon img")) e.target.classList.add("ready");
+    }, true);
+    document.addEventListener("error", e => {
+      if (e.target.matches?.(".faction-icon img")) e.target.remove();
+    }, true);
+
+    function rememberFactionTag(id, value) {
+      id = Number(id);
+      const url = tornTagUrl(value);
+      if (!id || !url) return;
+      const old = factionTags.get(id);
+      if (old?.url === url && Date.now() - old.time < tagLifetime) return;
+      const entry = {url, time:Date.now()};
+      factionTags.set(id, entry);
+      if (OUR_FACTIONS.some(f => f.id === id)) {
+        try { localStorage.setItem(tagCacheKey(id), JSON.stringify(entry)); } catch {}
+      }
+      document.querySelectorAll('[data-tag-id="' + id + '"]').forEach(el => {
+        el.outerHTML = factionIcon(id);
+      });
+    }
+    let tagsRequested = false;
+    async function loadOtherTags(activeId, key) {
+      if (tagsRequested) return;
+      tagsRequested = true;
+      for (const {id} of OUR_FACTIONS) {
+        if (id === activeId || Date.now() - (factionTags.get(id)?.time || 0) < tagLifetime) continue;
+        try {
+          const data = await fetchTornApi("/v2/faction/" + id + "/basic?key=" + encodeURIComponent(key) + "&comment=RazersWarTracker");
+          const basic = data.basic || data;
+          if (Number(basic.id) === id) rememberFactionTag(id, basic.tag_image || basic.tagImage);
+        } catch { /* Optional icons must never interrupt roster loading. */ }
+      }
+    }
     function setFactionTitle(linkEl, name, id, tagImage, shortTag) {
       linkEl.href = id ? "https://www.torn.com/factions.php?step=profile&ID=" + id : "#";
       linkEl.title = name || "";
-      linkEl.innerHTML = "";
+      rememberFactionTag(id, tagImage);
       linkEl.textContent = (linkEl === allyTitleLinkEl ? "Ally: " : "Opponent: ") + (name || shortTag || "Faction");
+      if (id) linkEl.insertAdjacentHTML("afterbegin", factionIcon(id));
     }
     const keyInput = document.getElementById("apiKey");
     let currentRefreshInterval = Number(localStorage.getItem("razers_refresh_ms")) || 15000;
@@ -2878,7 +2944,7 @@
     const tabContainer = document.getElementById("factionTabs");
     OUR_FACTIONS.forEach(fac => {
       const btn = document.createElement("button");
-      btn.innerHTML = glyph(fac.id) + escHtml(fac.name);
+      btn.innerHTML = factionIcon(fac.id) + escHtml(fac.name);
       btn.dataset.id = fac.id;
       tabContainer.appendChild(btn);
     });
@@ -3287,6 +3353,7 @@
         if (stale() || activeFactionId !== getActiveRosterFactionId() || (enemyData && Number(enemyData.ID) !== Number(warInfo.oppId))) return;
         cachedData.ally = allyData;
         cachedData.enemy = enemyData;
+        void loadOtherTags(activeFactionId, key);
         updateHospitalTrackers(allyData);
         updateFlightTrackers(allyData, true);
         setFactionTitle(allyTitleLinkEl, allyData.name, allyData.ID, allyData.tagImage, allyData.tag);
